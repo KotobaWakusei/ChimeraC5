@@ -273,7 +273,7 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 **获取**
 - 设备热点（`ChimeraC5-XXXX`）→ 浏览器打开 `http://192.168.4.1/download` → 下载 `chimera_ctl.py` / `README.txt`
 - 或仓库：`tools/desktop/`（`chimera_ctl.py`、`build_windows.bat`、`build_linux.sh`、`README.txt`）
-- 已打包好的二进制：Linux `chimera-ctl`（ELF x86-64，单文件）；Windows `ChimeraC5-Control.exe` 用 `build_windows.bat` 在 Windows 上生成，或由 GitHub Actions（`.github/workflows/desktop.yml`）构建
+- 已打包好的二进制（**[Release v0.4.0-desktop](https://github.com/KotobaWakusei/ChimeraC5/releases/tag/v0.4.0-desktop)** 附件）：Windows `ChimeraC5-Control.exe`（PE32+ GUI，11.6MB，GitHub Actions `windows-latest` 构建，双击即用）、Linux `chimera-ctl-linux-x86_64`（ELF x86-64，13.7MB）；也可以自己跑 `build_windows.bat` / `build_linux.sh`
 
 **运行**
 | 平台 | 直接运行源码 | 已打包二进制 |

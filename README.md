@@ -86,7 +86,7 @@ run ble.scan
 
 同时设备会开一个 WebUI 热点 `ChimeraC5-XXXX`（默认密码 `chimera1234`），手机/电脑连上后打开 `http://192.168.4.1/` 即可在网页里扫描 Wi-Fi（2.4G+5G）和 BLE 设备、搜索筛选排序、查看顶部实时 CPU/内存占用、在「攻击」标签使用全部测试/监听工具（需勾选授权确认）、修改并持久化全部设置、切换中文/English/日本語。完整说明见 [`docs/USAGE.md`](docs/USAGE.md)。
 
-桌面端也可以不连 Wi-Fi 热点，直接用 USB 线（串口 115200）控制：连上设备热点后打开 `http://192.168.4.1/download` 下载 `chimera_ctl.py`（或从仓库 `tools/desktop/` 获取），Windows 可用 `build_windows.bat` 生成 `ChimeraC5-Control.exe`，Linux 直接跑打包好的 `chimera-ctl`。详见 [`docs/USAGE.md`](docs/USAGE.md) 第 4.5 节。
+桌面端也可以不连 Wi-Fi 热点，直接用 USB 线（串口 115200）控制：**直接下载现成的 [GitHub Release v0.4.0-desktop](https://github.com/KotobaWakusei/ChimeraC5/releases/tag/v0.4.0-desktop) 附件**——Windows 双击 `ChimeraC5-Control.exe`（无需 Python），Linux `chmod +x chimera-ctl-linux-x86_64 && ./chimera-ctl-linux-x86_64`；也可连设备热点后打开 `http://192.168.4.1/download` 下载 `chimera_ctl.py` 源码（Windows 还可用 `tools/desktop/build_windows.bat` 自行打包）。详见 [`docs/USAGE.md`](docs/USAGE.md) 第 4.5 节。
 
 `run wifi.scan` 会依次扫描 2.4G 与 5G（各 1~3 秒），输出形如：
 
