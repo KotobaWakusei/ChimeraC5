@@ -32,8 +32,7 @@ const char *mod_scan_auth_name(int mode)
     case WIFI_AUTH_WPA_PSK: return "wpa";
     case WIFI_AUTH_WPA2_PSK: return "wpa2";
     case WIFI_AUTH_WPA_WPA2_PSK: return "wpa/wpa2";
-    case WIFI_AUTH_ENTERPRISE:
-    case WIFI_AUTH_WPA2_ENTERPRISE: return "wpa2-ent";
+    case WIFI_AUTH_ENTERPRISE: return "wpa2-ent";
     case WIFI_AUTH_WPA3_PSK: return "wpa3";
     case WIFI_AUTH_WPA2_WPA3_PSK: return "wpa2/wpa3";
     case WIFI_AUTH_WAPI_PSK: return "wapi";

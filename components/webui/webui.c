@@ -22,12 +22,12 @@ static httpd_handle_t s_server = NULL;
 static char s_ap_ssid[33];
 
 /* 由 EMBED_FILES 生成的符号 */
-extern const char _binary_www_index_html_start[];
-extern const char _binary_www_index_html_end[];
-extern const char _binary_www_style_css_start[];
-extern const char _binary_www_style_css_end[];
-extern const char _binary_www_app_js_start[];
-extern const char _binary_www_app_js_end[];
+extern const char _binary_index_html_start[];
+extern const char _binary_index_html_end[];
+extern const char _binary_style_css_start[];
+extern const char _binary_style_css_end[];
+extern const char _binary_app_js_start[];
+extern const char _binary_app_js_end[];
 
 /* ---------------- 通用小工具 ---------------- */
 
@@ -148,19 +148,19 @@ static esp_err_t serve_embedded(httpd_req_t *req, const char *start, const char 
 
 static esp_err_t index_get(httpd_req_t *req)
 {
-    return serve_embedded(req, _binary_www_index_html_start, _binary_www_index_html_end,
+    return serve_embedded(req, _binary_index_html_start, _binary_index_html_end,
                           "text/html; charset=utf-8");
 }
 
 static esp_err_t css_get(httpd_req_t *req)
 {
-    return serve_embedded(req, _binary_www_style_css_start, _binary_www_style_css_end,
+    return serve_embedded(req, _binary_style_css_start, _binary_style_css_end,
                           "text/css; charset=utf-8");
 }
 
 static esp_err_t js_get(httpd_req_t *req)
 {
-    return serve_embedded(req, _binary_www_app_js_start, _binary_www_app_js_end,
+    return serve_embedded(req, _binary_app_js_start, _binary_app_js_end,
                           "application/javascript; charset=utf-8");
 }
 
