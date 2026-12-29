@@ -9,3 +9,6 @@ managed_components/
 .idea/
 *.swp
 .DS_Store
+
+# firmware artifacts (built locally)
+dist/

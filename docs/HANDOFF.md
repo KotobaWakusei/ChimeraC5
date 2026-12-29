@@ -20,9 +20,9 @@
 
 ## 2. 验证状态（重要，先看这里）
 
-- ✅ 所有工程 C 源文件（`radio_core.c / mod_scan.c / mod_ble_scan.c / chimera_settings.c / webui.c / chimera_main.c / cmd_bus.c / tool_registry.c`）都已用 **真实 ESP-IDF v5.5.4 esp32c5 编译命令**（来自 `build/compile_commands.json`）单独编译通过（rc=0，无告警）。
-- ⚠️ **完整 `idf.py build`（含链接）尚未跑完**：云端 2 核 VM 编译极慢（约 1137 个目标），期间 VM 重启过一次，构建中断后已重新在后台继续。**本地接手第一步就是把它编完并修链接/配置问题。**
-- ⚠️ 尚未实机上板验证（WebUI 页面、BLE 扫描、NVS 设置均未真机跑过）。
+- ✅ 所有工程 C 源文件（`radio_core.c / mod_scan.c / mod_ble_scan.c / chimera_settings.c / webui.c / chimera_main.c / cmd_bus.c / tool_registry.c`）都已用 **真实 ESP-IDF v5.5.4 esp32c5 编译命令**单独编译通过。
+- ✅ **完整 `idf.py build`（含链接）已通过**（2026-12-29，commit `2b91dd4`）：`chimera-c5.bin` = 0x142ef0 字节（1,322,736 B，app 分区 3MB，剩余 58%），`merged-chimera-c5.bin` = 0x152ef0 字节（1,388,272 B，可从 0x0 直接刷）。构建过程中修掉两处错误：① `WIFI_AUTH_ENTERPRISE` 与 `WIFI_AUTH_WPA2_ENTERPRISE` 同值导致 duplicate case（`mod_scan.c`）；② `EMBED_FILES` 在 IDF 5.5 生成的符号是 `_binary_index_html_start`（无 `www_` 前缀，`webui.c`）。
+- ⚠️ 尚未实机上板验证（WebUI 页面、BLE 扫描、NVS 设置、WPA3 AP 均未真机跑过）。
 
 ## 3. 本地接手步骤
 

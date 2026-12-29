@@ -9,7 +9,7 @@
 - [x] Tool 注册表 + `chimera_tool_t` 接口
 - [x] `wifi.scan` 工具桩、`radio_core` 桩
 - [x] 板级 Profile 示例 `boards/xiao_esp32c5.json`
-- [ ] 在 ESP-IDF v5.5.4 下 `idf.py build` 通过（待验证）
+- [x] 在 ESP-IDF v5.5.4 下 `idf.py build` 通过（2026-12-29 云端验证，commit `2b91dd4`，app 0x142ef0 字节）
 
 **验收**：串口输入 `tools` 能看到 `wifi.scan`，`run wifi.scan` 打印桩提示。
 
