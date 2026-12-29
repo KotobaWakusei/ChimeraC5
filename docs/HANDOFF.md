@@ -33,6 +33,7 @@
 - ✅ 桌面工具验证：`tools/desktop/chimera_ctl.py` 用伪设备 PTY + Xvfb 做全流程冒烟（连接 / info / 扫描含转义 SSID / 选目标 / 授权 gating / deauth / beacon / evilportal 凭据 / eapol M1–M4 / detect / monitor / ble.spam / 超长命令拒绝 / 断开）全部通过；Linux 二进制 `tools/desktop/dist/chimera-ctl`（PyInstaller onefile，系统 Python 3.10 + Tk 8.6，约 11MB）实测 `--probe`、PTY `--info`、Xvfb 下 GUI 启动正常。Windows exe 由 GitHub Actions `desktop-builds`（run 52563510794，push `f6ee1a0` 触发）构建成功：`ChimeraC5-Control.exe` 11,578,718 B（sha256 `b9238e4e…285b`，PE32+ GUI，PyInstaller onefile），与 Linux 套件一并上传到 Release `v0.4.0-desktop`（标签在提交 `f6ee1a0` 上）。
 - ✅ 上一版（v0.2.0-webui，全能 WebUI + sysmon）完整 `idf.py build` 通过：`chimera-c5.bin` = 0x14ca30 字节（1,362,480 B，app 分区 3MB，剩余约 54%），`merged-chimera-c5.bin` = 0x15ca30 字节（1,428,016 B，可从 0x0 直接刷）；sha256 见 `dist/sha256sums.txt`（构建时修掉一处笔误：`info_get` 里 `httpd_resp_send_chunk(&w.req, ...)` 应为 `w.req`）。
 - ✅ 本版（v0.5.0-console）完整 `idf.py build` 已通过（2026-12-30）：`chimera-c5.bin` = 0x172320 字节（1,516,320 B，app 分区 3MB 剩余约 52%），`merged-chimera-c5.bin` = 0x182320 字节（1,581,856 B，可从 0x0 直接刷；sha256 `a483824a…d053`）；桌面 `chimera_ctl.py` 1.1.0 冒烟测试（含设置页：自动 get / 应用 13 项 set / 非法值拦截 / reset 重读 / reboot）通过，Xvfb 截图目检正常，Linux 二进制重打包并测通 `--info` 与 GUI 启动。
+- ✅ v0.5.0 配套 Windows exe 由 GitHub Actions `desktop-builds`（run 52567545363，commit `02aaddb`）重新构建成功：`ChimeraC5-Control.exe` 11,316,644 B（sha256 `81530f00…9bf4`，PE32+ GUI，内含 1.1.0 设置页）；Linux 二进制 13.7MB。
 - ⚠️ 尚未实机上板验证（WebUI 页面交互、sysmon CPU 读数、BLE 扫描、NVS 设置、WPA3 AP、全部攻击/监听工具、`/download`、`/api/pcap`、桌面软件真机串口连接均未真机跑过）。
 
 ## 3. 本地接手步骤
