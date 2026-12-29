@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "radio_core.h"
 
@@ -217,6 +218,7 @@ static void scan_task(void *arg)
     s_done = true;
     printf("EVT:task.state:{\"tool\":\"wifi.scan\",\"state\":\"%s\"}\n",
            s_cancel ? "cancelled" : "done");
+    chimera_radio_release("wifi.scan");
     s_running = false;
     s_cancel = false;
     s_task = NULL;
@@ -243,10 +245,14 @@ static esp_err_t scan_run(int argc, char **argv)
         return ESP_ERR_INVALID_STATE;
     }
 
+    if (!chimera_radio_claim("wifi.scan")) {
+        return ESP_ERR_INVALID_STATE;
+    }
     s_cancel = false;
     s_running = true;
     if (xTaskCreate(scan_task, "wifi_scan", SCAN_TASK_STACK, NULL, SCAN_TASK_PRIO, &s_task) != pdPASS) {
         s_running = false;
+        chimera_radio_release("wifi.scan");
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;

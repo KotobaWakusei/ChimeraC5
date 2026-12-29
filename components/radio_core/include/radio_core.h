@@ -52,6 +52,17 @@ esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t ch
 esp_err_t radio_core_set_band(radio_band_t band);
 esp_err_t radio_core_set_channel(uint8_t channel);
 
+/*
+ * 最大性能调优（radio_core_init 结束后调用）：
+ *  - 关闭 Wi-Fi 省电（WIFI_PS_NONE），保证接收实时性/吞吐最大
+ *  - 发射功率设为芯片允许最大档（esp_wifi_set_max_tx_power 84 = 20 dBm）
+ */
+void radio_core_tune_max_perf(void);
+int radio_core_get_tx_power_dbm(void);
+
+/* 按 NVS 当前设置恢复默认 SoftAP（SSID/密码/加密/信道/隐藏，并切回 2.4G） */
+esp_err_t radio_core_restore_default_ap(void);
+
 radio_band_t radio_core_get_band(void);
 uint8_t radio_core_get_channel(void);
 

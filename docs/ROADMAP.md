@@ -17,7 +17,8 @@
 
 - [x] `radio_core`：`esp_netif` + `esp_event` + `esp_wifi` 初始化（STA，RAM 存储），默认 2.4G-only
 - [x] `radio_core`：`esp_wifi_set_band_mode()` 在 2.4G-only / 5G-only 间切换；`set_channel()` 校验并切信道
-- [ ] 信道调度器 + 射频占用锁
+- [x] 射频占用锁（`chimera_radio` 全局 claim/release，所有扫描/攻击/监听共用）
+- [ ] 信道调度器
 - [x] `wifi.scan`：2.4G / 5G 两轮扫描（阻塞式），结果按 `EVT:wifi.scan.ap:...` 输出；支持 `stop` 取消
 - [x] `ble.scan`：NimBLE 被动扫描（BLE 5，时长可在设置里调，结果缓存 + `EVT:ble.scan.dev` 事件）
 - [x] 串口 CLI（`run wifi.scan` / `run ble.scan` 等命令）
@@ -40,9 +41,16 @@
 
 ## M3 主动测试与检测（仅授权网络）
 
-- `wifi.deauth`（双向帧，参考 GhostESP 文档）、`wifi.beacon`、`evilportal`、`eapol` 抓握手
-- `detect.deauth`（监听附近 AP 的 Deauth 帧并告警）、`packet-monitor`
-- NVS 白名单（SSID/BSSID）+ 审计日志
+- [x] `wifi.deauth` 去认证（广播 / 指定 client，1–3600s，reason 7，20ms 一组 4 帧）
+- [x] `wifi.beacon` Beacon 泛洪（随机 SSID / 24 预设 SSID，间隔 10–1000ms）
+- [x] `evilportal` 钓鱼门户（开放 AP `Free_WiFi` + DNS 劫持 :53 + 登录页 + captive 302 + 凭据捕获 8 条）
+- [x] `wifi.eapol` 握手抓包（被动，M1–M4 标记 + 完整性推断）
+- [x] `detect.deauth`（监听 Deauth/Disassoc 并按来源统计，16 条）
+- [x] `wifi.monitor` 全帧计数（管理/控制/数据/Beacon/Probe/Deauth/Disassoc/EAPOL）
+- [x] `ble.spam` BLE 广播刷屏（Apple / Android / Samsung / Windows / 随机轮换，NimBLE Broadcaster）
+- [x] WebUI「攻击」标签：授权确认勾选 + 目标下拉 + 7 张紧凑卡片 + 实时状态/捕获列表/M1–M4 指示
+- [x] 默认最大性能：`WIFI_PS_NONE` + 发射功率 84（20 dBm）+ CPU 240 MHz（`CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y`）
+- [ ] NVS 白名单（SSID/BSSID）+ 审计日志
 - 5 GHz 频道表按地区裁剪，DFS 默认跳过
 
 **验收**：在自有实验室路由器上验证，抓包文件能进 Wireshark / hashcat。
@@ -50,7 +58,8 @@
 ## M4 多前端与双机
 
 - [x] WebUI 最小版（AP 模式 + 嵌入式静态页 + 扫描/蓝牙/设置/关于 4 个标签 + API；见 `docs/USAGE.md`）
-- [ ] WebUI 完整版：Deauther 式目标选择（SSID 列表）/攻击页，全量命令总线桥接（含主动工具 `--authorized` 授权闸门）
+- [x] WebUI 完整版之攻击页：Deauther 式目标选择（Wi-Fi 扫描结果下拉）+ 7 张工具卡片 + 授权闸门（后端 `authorized=1` 校验，缺失 403）
+- [ ] WebUI 全量命令总线桥接（任意 CLI 命令）
 - BLE GATT 命令协议（CMD/RSP/STATUS/DATA，仿 Biscuit）与手机 App
 - 双机 Link：UART / ESP-NOW，`manager` / `node` 角色与 `REQ/RSP/EVT` 帧
 - Flipper App（可选）

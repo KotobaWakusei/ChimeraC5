@@ -1,4 +1,4 @@
-# ChimeraC5 使用说明（全能 WebUI + 系统监控 + BLE 扫描）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 系统监控，v0.3.0）
 
 > 适用版本：`0.2.0-webui`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
@@ -40,7 +40,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 ChimeraC5 command bus ready. Type 'help'.
 WebUI: 连接 Wi-Fi "ChimeraC5-XXXX"（加密 wpa2_wpa3，密码 chimera1234）后访问 http://192.168.4.1/
 
-ChimeraC5 v0.2.0-webui (ESP32-C5)
+ChimeraC5 v0.3.0-arsenal (ESP32-C5)
 Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看命令。
 ```
 
@@ -54,7 +54,7 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 1. 手机/电脑连接 Wi-Fi：`ChimeraC5-XXXX`，密码 `chimera1234`（如果改过设置，以设置为准）。
 2. 浏览器打开 **http://192.168.4.1/**（多数手机会自动弹出登录页）。
 3. **每个页面顶端**固定显示状态栏：`CPU 占用率`（带进度条）、`内存占用率`（带进度条）、`运行时间`，每 2 秒刷新一次（`/api/sysinfo`）。
-4. 四个标签：**扫描 / 蓝牙 / 设置 / 关于**。
+4. 五个标签：**扫描 / 蓝牙 / 攻击 / 设置 / 关于**。
 
 ### 3.1 顶部状态栏（CPU / 内存）
 
@@ -95,7 +95,59 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 | POST | `/api/ble/scan` | 触发一次 BLE 扫描 |
 | POST | `/api/ble/stop` | 停止当前 BLE 扫描 |
 
-### 3.4 设置（NVS 持久化，仿 Deauther 的 Settings 页，全部详细设置项）
+### 3.4 攻击 / 测试（仅授权网络，v0.3.0 新增）
+
+> ⚠️ **只能用于你拥有或已获书面授权的网络与设备**。页面顶部有授权确认勾选框，未勾选时 Deauth / Beacon / Evil Portal / BLE 刷屏 的启动请求会被前端拦截，后端也会返回 `403`。
+
+**目标下拉框**：自动列出最近一次 Wi-Fi 扫描的结果（按信号强弱排序，显示 `SSID · BSSID · ch · 频段 · RSSI`），Deauth 与 EAPOL 抓包直接用它取值（BSSID + 信道 + 频段），无需手输 MAC。
+
+| 卡片 | 作用 | 参数 | 说明 |
+|---|---|---|---|
+| **Deauth 去认证** | 向目标 AP 发 Deauth 帧（强制客户端掉线） | 目标（下拉）、Client MAC（留空 = 广播）、秒数（0 = 持续） | 每 20ms 一组 4 帧（reason 7），状态显示已发送/失败帧数；结束自动恢复默认 AP |
+| **Beacon 泛洪** | 在指定信道大量广播伪造 Beacon | 信道（1–13）、模式（随机 SSID / 24 个预设 SSID 列表）、间隔（10–1000ms）、秒数 | 帧长 24+12+SSID IE+rates+DS+TIM |
+| **Evil Portal 钓鱼门户** | 开一个开放热点 `Free_WiFi`，DNS 把任意域名劫持到本机并弹出登录页 | 无（启动 / 停止） | 捕获的账号密码实时显示在卡片下方；`/portal` 为登录页；`/portal/login` 接收 `user`/`pass`；`/generate_204` `/hotspot-detect.html` `/connecttest.txt` 等 captive 探测路径会 302 到 `/portal`；最多保存 8 条捕获记录；停止时恢复原 AP 配置 |
+| **EAPOL 握手抓包** | 被动监听目标 BSSID 的 WPA/WPA2 四次握手（只收不发） | 目标（下拉）、秒数（1–3600，默认 60） | 卡片右侧 M1–M4 指示灯，收到 M1+M2 时推断“握手完整”（可配合 Deauth 让客户端重连触发握手） |
+| **Deauth 检测** | 被动监听信道上的 Deauth/Disassoc 帧，按发送源 MAC 统计 | 信道（0 = 当前 AP 信道） | 列表：`来源 MAC / 信道 / RSSI / 次数 / 类型(reason)`，最多 16 条 |
+| **全帧监听** | 统计信道上的管理/控制/数据帧 | 信道（0 = 当前 AP 信道） | 显示 `总帧 / 管理 / 控制 / 数据 / Beacon / Probe / Deauth / Disassoc / EAPOL` |
+| **BLE 广播刷屏** | 轮换 Apple 邻近配对 / Android Fast Pair / Samsung Easy Setup / Windows Swift Pair / 随机厂商广播 | 模式（0 混合 / 1 Apple / 2 Android / 3 Samsung / 4 Windows）、秒数 | 约每 100ms 换一条广播，显示已发送/错误数；需 NimBLE Broadcaster 角色（已默认开启） |
+
+**注意事项**
+
+- **单射频互斥**：同一时间只能运行一个占用射频的任务（`wifi.scan` / `ble.scan` / 攻击 / 监听），统一由 `chimera_radio` 锁协调，其余请求返回 `409`（页面提示 busy）。WebUI 状态栏的“目标”下拉只是缓存，不会占射频。
+- **掉线预期**：Deauth / EAPOL 目标在 5 GHz 或非 AP 信道时会切走射频、当前 WebUI 热点断开几秒；Evil Portal 会直接把自己的热点换成 `Free_WiFi`（同样断开），停止后恢复。
+- **被动三项共用一套 promiscuous 回调**，同一时刻只能开一个；检测/监听为固定信道（不跳频，避免频繁切换弄断热点）。
+- **未实机验证**：`esp_wifi_80211_tx` 发送 Deauth / Beacon 在 ESP32-C5 上尚未上板实测（ESP-IDF 文档只保证 Beacon/Probe/ Action/非 QoS Data；Deauth 在 ESP32 系列通常可行但 C5 需实测），页面会如实显示失败计数与 `last_err`。
+- **默认最大性能**：固件初始化时自动 `WIFI_PS_NONE`（关闭省电）+ 发射功率上限 84（20 dBm），CPU 默认 240 MHz（`CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y`）。
+
+**攻击 API**
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/attack/status` | 聚合状态 JSON：`radio`（当前占用者）、`deauth`、`beacon`、`portal`（含 `creds[]`）、`eapol`（`m1..m4,complete`）、`detect`（`list[]`）、`monitor`（计数）、`blespam` |
+| POST | `/api/attack/start` | 表单 `tool=deauth|beacon|portal|eapol|detect|monitor|blespam`；主动工具必须带 `authorized=1`，否则 403；参数见下表 |
+| POST | `/api/attack/stop` | 表单 `tool=...`（也支持 `scan` / `blescan`） |
+| GET | `/portal` | Evil Portal 登录页（未运行时 404） |
+| POST | `/portal/login` | 表单 `user`、`pass` → 记录并返回成功页 |
+| GET | `/generate_204` 等 8 个 captive 探测路径 | 运行时 302 到 `http://192.168.4.1/portal` |
+
+```bash
+# 启动 Deauth（目标 BSSID + 信道 + 频段，2.4G=0 / 5G=1，需授权）
+curl -X POST http://192.168.4.1/api/attack/start \
+  -d 'tool=deauth&authorized=1&bssid=aa:bb:cc:dd:ee:ff&ch=6&band=0&secs=30'
+# 指定单个客户端 + 空 = 广播
+curl -X POST http://192.168.4.1/api/attack/start \
+  -d 'tool=deauth&authorized=1&bssid=aa:bb:cc:dd:ee:ff&ch=6&band=0&client=11:22:33:44:55:66&secs=60'
+curl -X POST http://192.168.4.1/api/attack/start -d 'tool=beacon&authorized=1&ch=6&mode=0&interval=50&secs=30'
+curl -X POST http://192.168.4.1/api/attack/start -d 'tool=portal&authorized=1'
+curl -X POST http://192.168.4.1/api/attack/start -d 'tool=eapol&bssid=aa:bb:cc:dd:ee:ff&ch=6&band=0&secs=60'
+curl -X POST http://192.168.4.1/api/attack/start -d 'tool=detect&ch=0'
+curl -X POST http://192.168.4.1/api/attack/start -d 'tool=monitor&ch=0'
+curl -X POST http://192.168.4.1/api/attack/start -d 'tool=blespam&authorized=1&mode=0&secs=30'
+curl -X POST http://192.168.4.1/api/attack/stop  -d 'tool=deauth'
+curl http://192.168.4.1/api/attack/status
+```
+
+### 3.5 设置（NVS 持久化，仿 Deauther 的 Settings 页，全部详细设置项）
 
 **热点（SoftAP）**
 
@@ -143,12 +195,12 @@ curl -X POST http://192.168.4.1/api/settings/reset
 curl -X POST http://192.168.4.1/api/reboot
 ```
 
-### 3.5 关于
+### 3.6 关于
 
 - 显示版本、芯片型号与版本/核心数、ESP-IDF 版本、STA/AP MAC、当前热点 SSID 与加密方式、空闲堆 / 历史最低空闲堆 / 最大连续块、任务数、运行时间，以及已注册工具列表（`/api/info`）。
 - API 列表和合规提示。
 
-### 3.6 其他设备/工具直接调 API 示例
+### 3.7 其他设备/工具直接调 API 示例
 
 ```bash
 curl http://192.168.4.1/api/sysinfo           # CPU / 内存 / 运行时间
@@ -159,11 +211,12 @@ curl -X POST http://192.168.4.1/api/ble/scan  # 开始 BLE 扫描
 curl http://192.168.4.1/api/ble/results       # 取 BLE 结果
 curl -X POST http://192.168.4.1/api/ble/stop  # 停止 BLE 扫描
 curl http://192.168.4.1/api/info              # 设备信息 + 工具列表
+curl http://192.168.4.1/api/attack/status     # 攻击/监听聚合状态（见 3.4）
 ```
 
-### 3.7 性能与实现要点
+### 3.8 性能与实现要点
 
-- 后端：结果 JSON 用聚合缓冲（768B 一次 flush）替代逐行 chunk，减少 HTTP 分块发送次数；CSS/JS 设置 `Cache-Control: public, max-age=3600`，HTML 引用带 `?v=0.2.0` 版本号做缓存失效；`/favicon.ico` 直接 204。
+- 后端：结果 JSON 用聚合缓冲（768B 一次 flush）替代逐行 chunk，减少 HTTP 分块发送次数；CSS/JS 设置 `Cache-Control: public, max-age=3600`，HTML 引用带 `?v=0.3.0` 版本号做缓存失效；`/favicon.ico` 直接 204。
 - 前端：仅在当前标签页 + 页面可见（`visibilitychange`）时轮询；JSON 与上次完全一致时不重建 DOM；表格行只拼一次 `innerHTML`；所有动态文本经 `esc()` 转义。
 - 固件：`sysmon` 采样任务优先级 1、栈 3072B，每秒一次快照，HTTP 处理函数只读缓存，不阻塞 Web 服务。
 
@@ -182,9 +235,20 @@ stop wifi.scan             停止扫描
 run ble.scan               启动 BLE 被动扫描（时长取设置里的 ble_scan_sec）
 status ble.scan
 stop ble.scan
+
+# —— 主动测试（必须带 --authorized，仅限授权网络）——
+run wifi.deauth <bssid> <ch> <2.4g|5g> [secs] [client=<mac>] --authorized
+run wifi.beacon [ch] [secs] [interval_ms] --authorized
+run evilportal --authorized          # 开放热点 Free_WiFi + 钓鱼页，stop evilportal 停止
+run ble.spam [mode 0-4] [secs] --authorized
+# —— 被动监听 / 检测（不开销射频发射，不需要 --authorized）——
+run wifi.eapol <bssid> <ch> <2.4g|5g> [secs]
+run detect.deauth [ch]
+run wifi.monitor [ch]
+status <tool> / stop <tool>       # 适用于以上所有工具
 ```
 
-- 主动测试类工具（如 `wifi.deauth` 等，M3 才实现）必须加 `--authorized` 才会执行，否则打印拒绝提示；`wifi.scan` / `ble.scan` 是被动接收，不需要。
+- 主动测试类工具（`wifi.deauth` / `wifi.beacon` / `evilportal` / `ble.spam`）必须加 `--authorized` 才会执行，否则打印拒绝提示；`wifi.scan` / `ble.scan` / `wifi.eapol` / `detect.deauth` / `wifi.monitor` 为被动接收，不需要。所有占用射频的任务共用 `chimera_radio` 锁，冲突时返回 `busy`。
 - 输出事件（JSON 行）：
 
 ```

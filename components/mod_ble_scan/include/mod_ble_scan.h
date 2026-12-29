@@ -22,6 +22,9 @@ typedef struct {
     char    name[32];
 } mod_ble_result_t;
 
+/* 初始化 NimBLE host（幂等；ble.scan / ble.spam 共用） */
+esp_err_t mod_ble_ensure_init(void);
+
 bool mod_ble_is_running(void);
 bool mod_ble_is_done(void);
 int mod_ble_result_count(void);

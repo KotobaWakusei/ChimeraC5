@@ -54,7 +54,25 @@
       'about.tasks': '任务数', 'about.uptime': '运行时间', 'about.tools': '工具',
       'about.api': 'API',
       'about.legal': 'ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。',
-      'about.loading': '加载中…', 'about.read_fail': '加载失败'
+      'about.loading': '加载中…', 'about.read_fail': '加载失败',
+      'nav.attack': '攻击',
+      'atk.auth': '我确认仅对自有或已获书面授权的网络/设备执行测试，并自行承担全部法律责任',
+      'atk.target': '目标（来自 Wi-Fi 扫描结果）', 'atk.target.none': '（暂无目标，请先到“扫描”页扫描 Wi-Fi）',
+      'atk.client': 'Client MAC（留空 = 广播）', 'atk.secs': '秒（0=持续）',
+      'atk.start': '启动', 'atk.stop': '停止',
+      'atk.deauth': 'Deauth 去认证', 'atk.beacon': 'Beacon 泛洪',
+      'atk.beacon.m0': '随机 SSID', 'atk.beacon.m1': '预设 SSID 列表', 'atk.beacon.hint': '信道 / 模式 / 间隔 ms / 秒',
+      'atk.portal': 'Evil Portal 钓鱼门户', 'atk.portal.desc': '开放热点 Free_WiFi + DNS 劫持 + 登录页', 'atk.portal.none': '暂无捕获',
+      'atk.eapol': 'EAPOL 握手抓包', 'atk.eapol.desc': '被动监听目标 AP 的 WPA 四次握手（不发送任何帧）',
+      'atk.detect': 'Deauth 检测', 'atk.ch.hint': '信道（0=当前 AP）', 'atk.detect.empty': '暂无 Deauth/Disassoc 帧',
+      'atk.monitor': '全帧监听', 'atk.blespam': 'BLE 广播刷屏', 'atk.ble.m0': '混合轮换（Apple/Android/Samsung/Windows）',
+      'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。',
+      'atk.need_auth': '请先勾选授权确认', 'atk.need_target': '请先选择一个目标', 'atk.fail': '失败：',
+      'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.offline': '连接断开',
+      'atk.frames': '帧', 'atk.errors': '失败', 'atk.cred_user': '用户', 'atk.cred_pass': '密码',
+      'atk.eapol.complete': '握手完整', 'atk.mon.total': '总帧', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '控制',
+      'atk.mon.data': '数据', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
+      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL'
     },
     en: {
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · Authorized networks only',
@@ -102,7 +120,25 @@
       'about.tasks': 'Tasks', 'about.uptime': 'Uptime', 'about.tools': 'Tool',
       'about.api': 'API',
       'about.legal': 'ChimeraC5 — dual-band wireless security firmware for ESP32-C5. Use only on networks you own or have written permission to test; obey local laws.',
-      'about.loading': 'Loading…', 'about.read_fail': 'Load failed'
+      'about.loading': 'Loading…', 'about.read_fail': 'Load failed',
+      'nav.attack': 'Attack',
+      'atk.auth': 'I confirm I will only test networks/devices I own or have written authorization for, and accept full legal responsibility',
+      'atk.target': 'Target (from Wi-Fi scan)', 'atk.target.none': '(no target — scan Wi-Fi first)',
+      'atk.client': 'Client MAC (empty = broadcast)', 'atk.secs': 'sec (0 = continuous)',
+      'atk.start': 'Start', 'atk.stop': 'Stop',
+      'atk.deauth': 'Deauth', 'atk.beacon': 'Beacon flood',
+      'atk.beacon.m0': 'Random SSID', 'atk.beacon.m1': 'Preset SSID list', 'atk.beacon.hint': 'ch / mode / interval ms / sec',
+      'atk.portal': 'Evil Portal', 'atk.portal.desc': 'Open AP Free_WiFi + DNS hijack + login page', 'atk.portal.none': 'Nothing captured yet',
+      'atk.eapol': 'EAPOL handshake capture', 'atk.eapol.desc': 'Passively listens for WPA 4-way handshake of the target (sends nothing)',
+      'atk.detect': 'Deauth detection', 'atk.ch.hint': 'ch (0 = current AP)', 'atk.detect.empty': 'No Deauth/Disassoc frames yet',
+      'atk.monitor': 'Frame monitor', 'atk.blespam': 'BLE adv spam', 'atk.ble.m0': 'Mixed rotation (Apple/Android/Samsung/Windows)',
+      'atk.note': 'Only one radio task (scan / attack / monitor) can run at a time; others report busy. Changing channel or starting the portal AP will briefly drop the WebUI hotspot. Wi-Fi scan results feed the Target dropdown.',
+      'atk.need_auth': 'Tick the authorization box first', 'atk.need_target': 'Select a target first', 'atk.fail': 'Failed: ',
+      'atk.st.idle': 'Idle', 'atk.st.run': 'Running', 'atk.st.done': 'Done', 'atk.st.sending': 'Sending', 'atk.st.offline': 'Disconnected',
+      'atk.frames': 'frames', 'atk.errors': 'errors', 'atk.cred_user': 'user', 'atk.cred_pass': 'pass',
+      'atk.eapol.complete': 'Handshake complete', 'atk.mon.total': 'Total', 'atk.mon.mgmt': 'Mgmt', 'atk.mon.ctrl': 'Ctrl',
+      'atk.mon.data': 'Data', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
+      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL'
     },
     ja: {
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · 認可ネットワーク専用',
@@ -150,7 +186,25 @@
       'about.tasks': 'タスク数', 'about.uptime': '稼働時間', 'about.tools': 'ツール',
       'about.api': 'API',
       'about.legal': 'ChimeraC5 — ESP32-C5 デュアルバンド無線セキュリティファームウェア。自分が所有する、または書面で許可を得たネットワークにのみ使用してください。現地の法律を遵守してください。',
-      'about.loading': '読み込み中…', 'about.read_fail': '読み込みに失敗'
+      'about.loading': '読み込み中…', 'about.read_fail': '読み込みに失敗',
+      'nav.attack': '攻撃',
+      'atk.auth': '自分が所有する、または書面で許可されたネットワーク/機器にのみ実行することを確認します',
+      'atk.target': 'ターゲット（Wi-Fi スキャン結果）', 'atk.target.none': '（ターゲットなし — 先に Wi-Fi スキャン）',
+      'atk.client': 'Client MAC（空 = ブロードキャスト）', 'atk.secs': '秒（0 = 継続）',
+      'atk.start': '開始', 'atk.stop': '停止',
+      'atk.deauth': 'Deauth 除去', 'atk.beacon': 'Beacon フラッド',
+      'atk.beacon.m0': 'ランダム SSID', 'atk.beacon.m1': 'プリセット SSID', 'atk.beacon.hint': 'チャネル / モード / 間隔 ms / 秒',
+      'atk.portal': 'Evil Portal', 'atk.portal.desc': 'オープン AP Free_WiFi + DNS ハイジャック + ログインページ', 'atk.portal.none': '取得なし',
+      'atk.eapol': 'EAPOL ハンドシェイク取得', 'atk.eapol.desc': 'ターゲットの WPA 4-way ハンドシェイクを受信のみで監視',
+      'atk.detect': 'Deauth 検出', 'atk.ch.hint': 'チャネル（0 = 現在の AP）', 'atk.detect.empty': 'Deauth/Disassoc フレームなし',
+      'atk.monitor': '全フレーム監視', 'atk.blespam': 'BLE アドバタイズ連投', 'atk.ble.m0': '混在ローテーション（Apple/Android/Samsung/Windows）',
+      'atk.note': '無線を使用するタスク（スキャン/攻撃/監視）は同時に 1 つだけ実行できます（他は busy）。チャネル変更やポータル AP 起動で WebUI のホットスポットは一時的に切断されます。',
+      'atk.need_auth': '先に許可確認にチェックしてください', 'atk.need_target': '先にターゲットを選択してください', 'atk.fail': '失敗：',
+      'atk.st.idle': '待機', 'atk.st.run': '実行中', 'atk.st.done': '完了', 'atk.st.sending': '送信中', 'atk.st.offline': '切断',
+      'atk.frames': 'フレーム', 'atk.errors': '失敗', 'atk.cred_user': 'ユーザー', 'atk.cred_pass': 'パスワード',
+      'atk.eapol.complete': 'ハンドシェイク完全', 'atk.mon.total': '合計', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '制御',
+      'atk.mon.data': 'データ', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
+      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL'
     }
   };
 
@@ -176,6 +230,8 @@
     if (wifiData) renderWifi();
     if (bleData) renderBle();
     if (infoData) renderInfo();
+    if (atkData) renderAttack();
+    buildTargets();
     updateWifiStatus();
     updateBleStatus();
     if ($('btn-scan-stop').hidden && !$('btn-scan').disabled) {
@@ -184,7 +240,7 @@
   }
 
   /* ================= 标签页 ================= */
-  const pages = ['scan', 'ble', 'settings', 'about'];
+  const pages = ['scan', 'ble', 'attack', 'settings', 'about'];
   function showTab(name) {
     if (!pages.includes(name)) name = 'scan';
     tab = name;
@@ -192,6 +248,7 @@
     document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.tab === name));
     if (name === 'scan') pollWifi();
     if (name === 'ble') pollBle();
+    if (name === 'attack') { buildTargets(); pollAttack(); if (!wifiData) pollWifi(); }
     if (name === 'settings') loadSettings();
     if (name === 'about') loadInfo();
   }
@@ -285,6 +342,7 @@
         '<td><span class="auth ' + authClass(a) + '">' + esc(a.auth) + '</span></td></tr>';
     }
     tb.innerHTML = html || '<tr><td colspan="6" class="empty">' + esc(aps.length ? t('scan.nomatch') : t('scan.empty')) + '</td></tr>';
+    buildTargets();
     updateWifiStatus();
   }
   async function pollWifi() {
@@ -403,6 +461,210 @@
   });
   $('ble-q').addEventListener('input', renderBle);
 
+
+  /* ================= 攻击 / 测试（仅授权网络） ================= */
+  let atkData = null;
+  let atkOffline = false;
+  let atkMsgTimer = null;
+
+  function atkMsg(text) {
+    const el = $('atk-msg');
+    el.textContent = text || '';
+    if (atkMsgTimer) clearTimeout(atkMsgTimer);
+    if (text) atkMsgTimer = setTimeout(() => { el.textContent = ''; }, 6000);
+  }
+
+  function buildTargets() {
+    const sel = $('atk-target');
+    if (!sel) return;
+    const cur = sel.value;
+    const aps = (wifiData && wifiData.aps) || [];
+    const sorted = aps.slice().sort((a, b) => b.rssi - a.rssi);
+    let html = '';
+    for (const a of sorted) {
+      html += '<option value="' + esc(a.bssid) + '" data-ch="' + a.ch + '" data-band="' + (a.band === '5g' ? 1 : 0) + '">' +
+        esc(a.ssid || t('scan.hidden')) + ' · ' + esc(a.bssid) + ' · ch' + a.ch + ' ' + esc(a.band) + ' · ' + a.rssi + 'dBm</option>';
+    }
+    sel.innerHTML = html || '<option value="">' + esc(t('atk.target.none')) + '</option>';
+    if (cur && Array.prototype.some.call(sel.options, o => o.value === cur)) sel.value = cur;
+  }
+
+  function setSt(id, text, cls) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'st' + (cls ? ' ' + cls : '');
+  }
+  function syncBtns(tool, running) {
+    const b = document.querySelector('[data-atk="' + tool + '"]');
+    const s = document.querySelector('[data-atk-stop="' + tool + '"]');
+    if (b) b.disabled = !!running;
+    if (s) s.hidden = !running;
+  }
+
+  function renderAttack() {
+    const d = atkData;
+    if (!d) return;
+    const sfx = atkOffline ? ' · ' + t('atk.st.offline') : '';
+
+    const de = d.deauth || {};
+    syncBtns('deauth', de.running);
+    setSt('st-deauth', de.running ? (t('atk.st.sending') + ' ' + de.sent + ' ' + t('atk.frames') + (de.failed ? ' / ✗' + de.failed : '')) :
+      (de.done ? t('atk.st.done') + ' · ' + de.sent + ' ' + t('atk.frames') : t('atk.st.idle')) + sfx,
+      de.running ? 'on' : (de.done && de.sent === 0 && de.last_err ? 'err' : ''));
+
+    const be = d.beacon || {};
+    syncBtns('beacon', be.running);
+    setSt('st-beacon', be.running ? (t('atk.st.sending') + ' ' + be.sent) :
+      (be.done ? t('atk.st.done') + ' · ' + be.sent : t('atk.st.idle')) + sfx,
+      be.running ? 'on' : (be.done && be.sent === 0 && be.failed ? 'err' : ''));
+
+    const po = d.portal || {};
+    syncBtns('portal', po.running);
+    setSt('st-portal', (po.running ? (t('atk.st.run') + ' · DNS ' + po.dns + ' · HTTP ' + po.http) : t('atk.st.idle')) + sfx,
+      po.running ? 'on' : '');
+    const credBox = $('portal-creds');
+    const creds = po.creds || [];
+    if (creds.length) {
+      let h = '';
+      for (const c of creds) {
+        h += '<div class="cred"><b>' + esc(t('atk.cred_user')) + '</b> ' + esc(c.user) +
+          ' &nbsp;<b>' + esc(t('atk.cred_pass')) + '</b> ' + esc(c.pass) + '</div>';
+      }
+      credBox.innerHTML = h;
+    } else {
+      credBox.innerHTML = '<span class="dim">' + esc(t('atk.portal.none')) + '</span>';
+    }
+
+    const ea = d.eapol || {};
+    syncBtns('eapol', ea.running);
+    setSt('st-eapol', (ea.running ? (t('atk.st.run') + ' · ' + ea.frames + ' ' + t('atk.frames') + ' · ch' + ((d.radio === 'monitor') ? '' : '')) :
+      (ea.complete ? t('atk.eapol.complete') : (ea.done ? t('atk.st.done') : t('atk.st.idle')))) + sfx,
+      ea.running ? 'on' : (ea.complete ? 'on' : ''));
+    for (const k of ['m1', 'm2', 'm3', 'm4']) {
+      const el = $(k);
+      if (el) el.classList.toggle('on', !!ea[k]);
+    }
+
+    const dt = d.detect || {};
+    syncBtns('detect', dt.running);
+    const dl = dt.list || [];
+    setSt('st-detect', (dt.running ? (t('atk.st.run') + ' · ' + dl.length) : t('atk.st.idle')) + sfx, dt.running ? 'on' : '');
+    if (dl.length) {
+      let h = '<table>';
+      for (const x of dl) {
+        h += '<tr><td>' + esc(x.bssid) + '</td><td>ch' + x.ch + '</td><td>' + x.rssi + 'dBm</td><td>×' + x.count + '</td><td>' +
+          esc(x.type) + '/' + esc(x.reason) + '</td></tr>';
+      }
+      $('detect-list').innerHTML = h + '</table>';
+    } else {
+      $('detect-list').innerHTML = '<span class="dim">' + esc(t('atk.detect.empty')) + '</span>';
+    }
+
+    const mo = d.monitor || {};
+    syncBtns('monitor', mo.running);
+    setSt('st-monitor', (mo.running ? (t('atk.st.run') + ' · ' + mo.total + ' ' + t('atk.frames')) : t('atk.st.idle')) + sfx, mo.running ? 'on' : '');
+    if (mo.total || mo.running) {
+      const items = [
+        ['atk.mon.total', mo.total], ['atk.mon.mgmt', mo.mgmt], ['atk.mon.ctrl', mo.ctrl],
+        ['atk.mon.data', mo.data], ['atk.mon.beacon', mo.beacon], ['atk.mon.probe', mo.probe],
+        ['atk.mon.deauth', mo.deauth], ['atk.mon.disassoc', mo.disassoc], ['atk.mon.eapol', mo.eapol]
+      ];
+      let h = '';
+      for (const [k, v] of items) h += '<span>' + esc(t(k)) + ' <b>' + v + '</b></span>';
+      $('monitor-stats').innerHTML = h;
+    } else {
+      $('monitor-stats').innerHTML = '';
+    }
+
+    const bs = d.blespam || {};
+    syncBtns('blespam', bs.running);
+    setSt('st-blespam', (bs.running ? (t('atk.st.sending') + ' ' + bs.sent + (bs.errors ? ' / ✗' + bs.errors : ''))
+      : (bs.done ? t('atk.st.done') + ' · ' + bs.sent : t('atk.st.idle'))) + sfx, bs.running ? 'on' : '');
+  }
+
+  async function pollAttack() {
+    try {
+      const r = await fetch('/api/attack/status', { cache: 'no-store' });
+      if (!r.ok) throw new Error('http');
+      atkData = await r.json();
+      atkOffline = false;
+      renderAttack();
+    } catch (e) {
+      atkOffline = true;
+      renderAttack();
+    }
+  }
+
+  async function atkPost(path, params) {
+    const body = new URLSearchParams(params).toString();
+    try {
+      const r = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+      const d = await r.json().catch(() => ({}));
+      return { ok: r.ok && !!d.ok, err: d.err || ('HTTP ' + r.status) };
+    } catch (e) {
+      return { ok: false, err: 'net' };
+    }
+  }
+
+  document.querySelectorAll('[data-atk]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const tool = btn.dataset.atk;
+      const p = { tool };
+      if (['deauth', 'beacon', 'portal', 'blespam'].includes(tool)) {
+        if (!$('atk-auth').checked) { atkMsg(t('atk.need_auth')); return; }
+        p.authorized = '1';
+      }
+      if (tool === 'deauth' || tool === 'eapol') {
+        const o = $('atk-target').selectedOptions[0];
+        if (!o || !o.value) { atkMsg(t('atk.need_target')); return; }
+        p.bssid = o.value;
+        p.ch = o.dataset.ch;
+        p.band = o.dataset.band;
+      }
+      if (tool === 'deauth') {
+        p.secs = $('deauth-secs').value;
+        const c = $('deauth-client').value.trim();
+        if (c) p.client = c;
+      }
+      if (tool === 'beacon') {
+        p.ch = $('beacon-ch').value;
+        p.mode = $('beacon-mode').value;
+        p.interval = $('beacon-int').value;
+        p.secs = $('beacon-secs').value;
+      }
+      if (tool === 'eapol') p.secs = $('eapol-secs').value;
+      if (tool === 'detect') p.ch = $('detect-ch').value;
+      if (tool === 'monitor') p.ch = $('monitor-ch').value;
+      if (tool === 'blespam') {
+        p.mode = $('blespam-mode').value;
+        p.secs = $('blespam-secs').value;
+      }
+      atkMsg('');
+      btn.disabled = true;
+      const res = await atkPost('/api/attack/start', p);
+      if (!res.ok) {
+        btn.disabled = false;
+        atkMsg(t('atk.fail') + (res.err === 'net' ? t('atk.st.offline') : res.err));
+      }
+      setTimeout(pollAttack, 150);
+    });
+  });
+
+  document.querySelectorAll('[data-atk-stop]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const tool = btn.dataset.atkStop;
+      btn.disabled = true;
+      await atkPost('/api/attack/stop', { tool });
+      btn.disabled = false;
+      setTimeout(pollAttack, 200);
+    });
+  });
+
   /* ================= 设置 ================= */
   for (let i = 1; i <= 13; i++) {
     const o = document.createElement('option');
@@ -419,6 +681,7 @@
       if (document.visibilityState !== 'visible') return;
       if (tab === 'scan') pollWifi();
       else if (tab === 'ble') pollBle();
+      else if (tab === 'attack') pollAttack();
     }, refreshMs);
   }
 
@@ -578,6 +841,7 @@
       pollSys();
       if (tab === 'scan') pollWifi();
       else if (tab === 'ble') pollBle();
+      else if (tab === 'attack') pollAttack();
     }
   });
 

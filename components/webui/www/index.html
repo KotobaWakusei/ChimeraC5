@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.2.0">
+<link rel="stylesheet" href="/style.css?v=0.3.0">
 </head>
 <body>
 <header id="topbar">
@@ -31,6 +31,7 @@
   <nav class="tabs" id="nav">
     <a href="#scan" data-tab="scan" data-i18n="nav.scan">扫描</a>
     <a href="#ble" data-tab="ble" data-i18n="nav.ble">蓝牙</a>
+    <a href="#attack" data-tab="attack" data-i18n="nav.attack">攻击</a>
     <a href="#settings" data-tab="settings" data-i18n="nav.settings">设置</a>
     <a href="#about" data-tab="about" data-i18n="nav.about">关于</a>
   </nav>
@@ -104,6 +105,117 @@
       </table>
     </div>
     <p class="note" data-i18n="ble.note">被动扫描（只听广播，不发起连接）；时长在「设置」里调整，默认 8 秒。BLE 与 Wi-Fi 共用射频，请不要同时运行。</p>
+  </section>
+
+
+  <!-- 攻击 / 测试（仅授权网络） -->
+  <section id="page-attack" class="page" hidden>
+    <label class="atk-auth"><input type="checkbox" id="atk-auth">
+      <span data-i18n="atk.auth">我确认仅对自有或已获书面授权的网络/设备执行测试，并自行承担全部法律责任</span>
+    </label>
+    <div class="atk-target">
+      <span class="dim small" data-i18n="atk.target">目标（来自 Wi-Fi 扫描结果）</span>
+      <select id="atk-target" class="grow"></select>
+      <span class="status" id="atk-msg"></span>
+    </div>
+
+    <div class="atk-grid">
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.deauth">Deauth 去认证</b><span class="st" id="st-deauth">–</span></div>
+        <div class="row">
+          <input id="deauth-client" class="grow" maxlength="17" autocomplete="off" placeholder="Client MAC（留空 = 广播）" data-i18n-ph="atk.client">
+          <input id="deauth-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+        </div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="deauth" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="deauth" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.secs">秒（0=持续）</span>
+        </div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.beacon">Beacon 泛洪</b><span class="st" id="st-beacon">–</span></div>
+        <div class="row">
+          <input id="beacon-ch" class="num" type="number" min="1" max="13" value="6" title="信道">
+          <select id="beacon-mode" class="grow">
+            <option value="0" data-i18n="atk.beacon.m0">随机 SSID</option>
+            <option value="1" data-i18n="atk.beacon.m1">预设 SSID 列表</option>
+          </select>
+          <input id="beacon-int" class="num" type="number" min="10" max="1000" value="50" title="间隔 ms">
+          <input id="beacon-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+        </div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="beacon" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="beacon" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.beacon.hint">信道 / 模式 / 间隔 ms / 秒</span>
+        </div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.portal">Evil Portal 钓鱼门户</b><span class="st" id="st-portal">–</span></div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="portal" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="portal" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.portal.desc">开放热点 Free_WiFi + DNS 劫持 + 登录页</span>
+        </div>
+        <div id="portal-creds" class="creds"></div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.eapol">EAPOL 握手抓包</b><span class="st" id="st-eapol">–</span></div>
+        <div class="row">
+          <span class="dim small" data-i18n="atk.eapol.desc">被动监听目标 AP 的 WPA 四次握手（不发送任何帧）</span>
+          <input id="eapol-secs" class="num" type="number" min="1" max="3600" value="60" title="秒">
+        </div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="eapol" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="eapol" data-i18n="atk.stop" hidden>停止</button>
+          <span class="mset"><i id="m1">M1</i><i id="m2">M2</i><i id="m3">M3</i><i id="m4">M4</i></span>
+        </div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.detect">Deauth 检测</b><span class="st" id="st-detect">–</span></div>
+        <div class="row">
+          <input id="detect-ch" class="num" type="number" min="0" max="13" value="0" title="信道（0 = 当前 AP 信道）">
+          <button class="btn primary sm" data-atk="detect" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="detect" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.ch.hint">信道（0=当前 AP）</span>
+        </div>
+        <div id="detect-list" class="dlist"></div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.monitor">全帧监听</b><span class="st" id="st-monitor">–</span></div>
+        <div class="row">
+          <input id="monitor-ch" class="num" type="number" min="0" max="13" value="0" title="信道（0 = 当前 AP 信道）">
+          <button class="btn primary sm" data-atk="monitor" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="monitor" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.ch.hint">信道（0=当前 AP）</span>
+        </div>
+        <div id="monitor-stats" class="mstats"></div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.blespam">BLE 广播刷屏</b><span class="st" id="st-blespam">–</span></div>
+        <div class="row">
+          <select id="blespam-mode" class="grow">
+            <option value="0" data-i18n="atk.ble.m0">混合轮换（Apple/Android/Samsung/Windows）</option>
+            <option value="1">Apple</option>
+            <option value="2">Android / Google</option>
+            <option value="3">Samsung</option>
+            <option value="4">Windows Swift Pair</option>
+          </select>
+          <input id="blespam-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+        </div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="blespam" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="blespam" data-i18n="atk.stop" hidden>停止</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="note" data-i18n="atk.note">同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。</p>
   </section>
 
   <!-- 设置 -->
@@ -197,11 +309,11 @@
       <table class="kv"><tbody id="tb-info"><tr><td class="empty" data-i18n="about.read_fail">加载中…</td></tr></tbody></table>
     </div>
     <p class="note">
-      <span data-i18n="about.api">API</span>：GET /api/sysinfo · GET /api/results · POST /api/scan · POST /api/scan/stop · GET /api/ble/results · POST /api/ble/scan · POST /api/ble/stop · GET/POST /api/settings · POST /api/settings/reset · GET /api/info · POST /api/reboot
+      <span data-i18n="about.api">API</span>：GET /api/sysinfo · GET /api/results · POST /api/scan · POST /api/scan/stop · GET /api/ble/results · POST /api/ble/scan · POST /api/ble/stop · GET/POST /api/settings · POST /api/settings/reset · GET /api/info · POST /api/reboot · GET /api/attack/status · POST /api/attack/start · POST /api/attack/stop · GET /portal
     </p>
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.2.0"></script>
+<script src="/app.js?v=0.3.0"></script>
 </body>
 </html>

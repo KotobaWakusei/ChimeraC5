@@ -6,7 +6,12 @@
 #include "chimera_cmd.h"
 #include "chimera_tool.h"
 #include "chimera_version.h"
+#include "mod_beacon.h"
 #include "mod_ble_scan.h"
+#include "mod_ble_spam.h"
+#include "mod_deauth.h"
+#include "mod_evilportal.h"
+#include "mod_monitor.h"
 #include "mod_scan.h"
 #include "sysmon.h"
 #include "webui.h"
@@ -26,6 +31,15 @@ void app_main(void)
     /* 内置工具在此注册；M1 起改为由 Kconfig / board profile 决定编入哪些 */
     ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_scan));
     ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_scan));
+    /* 主动测试（仅授权网络；CLI 需 --authorized，WebUI 需勾选授权确认） */
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_deauth));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_beacon));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_evilportal));
+    /* 被动监听 / 检测 */
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_eapol));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_detect_deauth));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_monitor));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_spam));
 
     /* 最小 WebUI：SoftAP + HTTP 页面（失败不影响串口 CLI） */
     esp_err_t web_err = webui_start();

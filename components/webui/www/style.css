@@ -222,3 +222,50 @@ table.kv td { white-space: normal; word-break: break-all; font-family: var(--mon
   main { padding: 12px; }
   th, td { padding: 7px 8px; }
 }
+/* ---------- 攻击 / 测试页（仅授权网络） ---------- */
+.atk-auth {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 12px; margin-bottom: 10px;
+  border: 1px solid #7a3b1c; border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  color: var(--warn); font-size: 12.5px; line-height: 1.5;
+}
+.atk-auth input { width: 16px; height: 16px; margin-top: 1px; accent-color: var(--warn); }
+.atk-target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.atk-target select, .atk-card input, .atk-card select {
+  background: var(--panel2); color: var(--txt);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 8px; font: inherit; font-size: 12.5px;
+}
+.atk-target select { flex: 1 1 260px; min-width: 180px; }
+.atk-card input:focus, .atk-card select:focus, .atk-target select:focus { outline: none; border-color: var(--accent); }
+.atk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 10px; }
+.atk-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+}
+.atk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.atk-head b { font-size: 13.5px; }
+.atk-head .st { color: var(--dim); font: 12px var(--mono); white-space: nowrap; }
+.atk-head .st.on { color: var(--accent2); }
+.atk-head .st.err { color: var(--bad); }
+.atk-card .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.atk-card .grow { flex: 1 1 150px; min-width: 120px; }
+.atk-card .num { width: 74px; }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.small { font-size: 12px; }
+.dim { color: var(--dim); }
+.mset { display: inline-flex; gap: 4px; margin-left: auto; }
+.mset i {
+  font: 700 11px var(--mono); font-style: normal;
+  padding: 2px 6px; border-radius: 6px;
+  border: 1px solid var(--line); color: var(--dim); background: var(--panel2);
+}
+.mset i.on { color: #06210f; background: var(--accent2); border-color: var(--accent2); }
+.creds, .dlist, .mstats { font: 12px var(--mono); color: var(--dim); max-height: 130px; overflow: auto; }
+.creds .cred { color: var(--txt); padding: 2px 0; border-bottom: 1px dashed var(--line); }
+.creds .cred b { color: var(--accent); font-weight: 600; }
+.dlist table { width: 100%; border-collapse: collapse; }
+.dlist td { padding: 2px 4px; border-bottom: 1px dashed var(--line); white-space: nowrap; }
+.mstats { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.mstats span b { color: var(--txt); }

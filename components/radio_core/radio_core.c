@@ -9,12 +9,15 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 
+#include "chimera_settings.h"
+
 static const char *TAG = "radio_core";
 
 static bool s_ready = false;
 static radio_band_t s_band = RADIO_BAND_2G;
 static uint8_t s_channel = 1;
 static esp_netif_t *s_ap_netif = NULL;
+static int8_t s_tx_power_raw = 84;
 
 bool radio_core_channel_valid(radio_band_t band, uint8_t channel)
 {
@@ -113,6 +116,7 @@ esp_err_t radio_core_init(void)
     s_band = RADIO_BAND_2G;
     s_channel = 1;
     s_ready = true;
+    radio_core_tune_max_perf();
     ESP_LOGI(TAG, "wifi ready (ESP32-C5 dual-band, band switched per operation)");
     return ESP_OK;
 }
@@ -252,4 +256,47 @@ radio_band_t radio_core_get_band(void)
 uint8_t radio_core_get_channel(void)
 {
     return s_channel;
+}
+
+
+void radio_core_tune_max_perf(void)
+{
+    /* 省电关闭：接收/发送全速（modem sleep 会让收包延迟和吞吐变差） */
+    esp_err_t err = esp_wifi_set_ps(WIFI_PS_NONE);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "set_ps(NONE) failed: %s", esp_err_to_name(err));
+    }
+    /* 发射功率最大：esp_wifi_set_max_tx_power 单位为 0.25 dBm，范围 [8, 84] = 2~20 dBm */
+    err = esp_wifi_set_max_tx_power(84);
+    if (err == ESP_OK) {
+        s_tx_power_raw = 84;
+    } else {
+        int8_t cur = 0;
+        if (esp_wifi_get_max_tx_power(&cur) == ESP_OK) {
+            s_tx_power_raw = cur;
+        }
+        ESP_LOGW(TAG, "set_max_tx_power(84) failed: %s", esp_err_to_name(err));
+    }
+    ESP_LOGI(TAG, "max perf tuned: ps=NONE, tx_power=%d.25 dBm (raw %d)",
+             (int)s_tx_power_raw, (int)s_tx_power_raw);
+}
+
+int radio_core_get_tx_power_dbm(void)
+{
+    return (int)s_tx_power_raw / 4;
+}
+
+esp_err_t radio_core_restore_default_ap(void)
+{
+    chimera_settings_t cfg;
+    chimera_settings_load(&cfg);
+    uint8_t mac[6] = {0};
+    esp_wifi_get_mac(WIFI_IF_STA, mac);
+    char auto_ssid[24];
+    snprintf(auto_ssid, sizeof(auto_ssid), "ChimeraC5-%02X%02X", mac[4], mac[5]);
+    const char *ssid = (cfg.ap_ssid[0] != '\0') ? cfg.ap_ssid : auto_ssid;
+    radio_ap_auth_t auth = RADIO_AP_AUTH_WPA2_WPA3_PSK;
+    (void)radio_core_ap_auth_from_name(cfg.ap_auth, &auth);
+    return radio_core_start_ap(ssid, cfg.ap_pass, cfg.ap_channel, auth,
+                               cfg.ap_max_conn, cfg.ap_hidden != 0);
 }

@@ -12,6 +12,7 @@
 #include "host/util/util.h"
 #include "store/config/ble_store_config.h"
 
+#include "chimera_radio.h"
 #include "chimera_settings.h"
 
 static const char *TAG = "mod_ble";
@@ -120,6 +121,7 @@ static int ble_gap_event_cb(struct ble_gap_event *event, void *arg)
             s_pending = false;
             s_done = true;
             s_cancel = false;
+            chimera_radio_release("ble.scan");
             printf("EVT:task.state:{\"tool\":\"ble.scan\",\"state\":\"%s\"}\n",
                    was_cancel ? "cancelled" : "done");
         }
@@ -137,6 +139,7 @@ static void start_scan(void)
         ESP_LOGE(TAG, "ble_hs_id_infer_auto failed: %d", rc);
         s_running = false;
         s_pending = false;
+        chimera_radio_release("ble.scan");
         return;
     }
 
@@ -149,6 +152,7 @@ static void start_scan(void)
         ESP_LOGE(TAG, "ble_gap_disc failed: %d", rc);
         s_running = false;
         s_pending = false;
+        chimera_radio_release("ble.scan");
     }
 }
 
@@ -169,7 +173,7 @@ static void ble_host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
-static esp_err_t ble_scan_init(void)
+esp_err_t mod_ble_ensure_init(void)
 {
     if (s_inited) {
         return ESP_OK;
@@ -193,11 +197,14 @@ static esp_err_t scan_run(int argc, char **argv)
     (void)argc;
     (void)argv;
 
-    esp_err_t err = ble_scan_init();
+    esp_err_t err = mod_ble_ensure_init();
     if (err != ESP_OK) {
         return err;
     }
     if (s_running || s_pending) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (!chimera_radio_claim("ble.scan")) {
         return ESP_ERR_INVALID_STATE;
     }
 
@@ -225,6 +232,14 @@ static esp_err_t scan_stop(void)
         return ESP_OK;
     }
     s_cancel = true;
+    if (s_pending && !s_running) {
+        /* 还在等 NimBLE 同步，直接取消 */
+        s_pending = false;
+        s_done = true;
+        s_cancel = false;
+        chimera_radio_release("ble.scan");
+        return ESP_OK;
+    }
     if (s_synced) {
         (void)ble_gap_disc_cancel();
     }
@@ -248,7 +263,7 @@ const chimera_tool_t chimera_tool_ble_scan = {
     .summary = "BLE 设备被动扫描（NimBLE，时长可在设置里改）",
     .category = CHIMERA_CAT_BLE,
     .caps = CHIMERA_CAP_BLE,
-    .init = ble_scan_init,
+    .init = mod_ble_ensure_init,
     .run = scan_run,
     .stop = scan_stop,
     .status = scan_status,
