@@ -1,4 +1,4 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 系统监控，v0.3.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件，v0.4.0）
 
 > 适用版本：`0.2.0-webui`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
@@ -216,7 +216,7 @@ curl http://192.168.4.1/api/attack/status     # 攻击/监听聚合状态（见 
 
 ### 3.8 性能与实现要点
 
-- 后端：结果 JSON 用聚合缓冲（768B 一次 flush）替代逐行 chunk，减少 HTTP 分块发送次数；CSS/JS 设置 `Cache-Control: public, max-age=3600`，HTML 引用带 `?v=0.3.0` 版本号做缓存失效；`/favicon.ico` 直接 204。
+- 后端：结果 JSON 用聚合缓冲（768B 一次 flush）替代逐行 chunk，减少 HTTP 分块发送次数；CSS/JS 设置 `Cache-Control: public, max-age=3600`，HTML 引用带 `?v=0.4.0` 版本号做缓存失效；`/favicon.ico` 直接 204。
 - 前端：仅在当前标签页 + 页面可见（`visibilitychange`）时轮询；JSON 与上次完全一致时不重建 DOM；表格行只拼一次 `innerHTML`；所有动态文本经 `esc()` 转义。
 - 固件：`sysmon` 采样任务优先级 1、栈 3072B，每秒一次快照，HTTP 处理函数只读缓存，不阻塞 Web 服务。
 
@@ -228,7 +228,8 @@ curl http://192.168.4.1/api/attack/status     # 攻击/监听聚合状态（见 
 
 ```
 help                       显示帮助
-tools                      列出已注册工具（wifi.scan / ble.scan）
+tools                      列出已注册工具（9 个）
+info                       设备信息单行 JSON（供上位机探测）
 run wifi.scan              启动双频 Wi-Fi 扫描（非阻塞，结果边扫边打印；参数取设置）
 status wifi.scan           查看状态：idle / running / stopping
 stop wifi.scan             停止扫描
@@ -238,7 +239,7 @@ stop ble.scan
 
 # —— 主动测试（必须带 --authorized，仅限授权网络）——
 run wifi.deauth <bssid> <ch> <2.4g|5g> [secs] [client=<mac>] --authorized
-run wifi.beacon [ch] [secs] [interval_ms] --authorized
+run wifi.beacon [ch] [secs] [interval_ms] [mode 0|1] --authorized
 run evilportal --authorized          # 开放热点 Free_WiFi + 钓鱼页，stop evilportal 停止
 run ble.spam [mode 0-4] [secs] --authorized
 # —— 被动监听 / 检测（不开销射频发射，不需要 --authorized）——
@@ -264,6 +265,48 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 
 - 扫描出错时输出 `EVT:wifi.scan.error:{"band":"...","err":"..."}`。
 - 命令行在 `stdin` 上按行读取，一行最多 192 字节、最多 8 个 token。
+
+## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
+
+> 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。
+
+**获取**
+- 设备热点（`ChimeraC5-XXXX`）→ 浏览器打开 `http://192.168.4.1/download` → 下载 `chimera_ctl.py` / `README.txt`
+- 或仓库：`tools/desktop/`（`chimera_ctl.py`、`build_windows.bat`、`build_linux.sh`、`README.txt`）
+- 已打包好的二进制：Linux `chimera-ctl`（ELF x86-64，单文件）；Windows `ChimeraC5-Control.exe` 用 `build_windows.bat` 在 Windows 上生成，或由 GitHub Actions（`.github/workflows/desktop.yml`）构建
+
+**运行**
+| 平台 | 直接运行源码 | 已打包二进制 |
+|---|---|---|
+| Windows | 安装 Python 3（自带 tkinter）后 `python chimera_ctl.py` | 双击 `ChimeraC5-Control.exe`（`--onefile --windowed`） |
+| Linux | `sudo apt install python3-tk && python3 chimera_ctl.py` | `./chimera-ctl`（串口权限：加入 `dialout` 组） |
+| macOS | `python3 chimera_ctl.py`（建议 `brew install python-tk`） | — |
+
+只依赖 Python 标准库：GUI 用 tkinter，串口层自带（Linux/macOS 用 `termios` + `select`，Windows 用 `ctypes` 调 `CreateFileW/DCB/ReadFile/WriteFile`），**不需要 pyserial**。
+
+**界面**
+1. 顶栏：串口下拉（刷新 / 自动检测 → 逐个串口发 `info` 探测）/ 连接·断开 / 已连接状态 / 设备名+版本
+2. **概览**：名称、固件版本、芯片、核心数、空闲堆、历史最低堆、运行时间（每 5 秒自动 `info`）；快捷按钮 `info` / `tools` / `help` / 开始扫描
+3. **Wi-Fi 扫描**：结果表格（SSID/BSSID/信道/频段/信号/加密，含 WPA3·OWE 标记）、统计（2.4G/5G/合计/最强）、筛选框；点选一行自动填入攻击目标
+4. **BLE 扫描**：名称/MAC/类型/信号
+5. **攻击 / 监听（需授权）**：顶部授权勾选框（未勾选时主动工具按钮禁用）+ 目标下拉（取扫描结果）+ 可手改 BSSID/信道/频段；7 张卡片：Deauth、Beacon 泛洪（含模式 0/1）、Evil Portal（捕获记录实时显示）、EAPOL（M1–M4 点亮 + 握手完整提示）、Deauth 检测（事件列表）、全帧监听（每 2 秒 `EVT:monitor.stat` 计数）、BLE 广播刷屏
+6. **终端 / 日志**：全部原始输出（含 `>>>` 命令回显）、任意 CLI 命令输入、快捷命令、清空/保存日志
+
+**串口协议**（`esp_console` USB Serial/JTAG，115200 8N1，`\r\n` 结尾）
+- 命令：`help` / `tools` / `info` / `run <tool> ...` / `stop <tool>` / `status <tool>`；一行最多 8 个参数 / 192 字节
+- `info`（v0.4.0 新增）返回单行：`INFO:{"name":"ChimeraC5","ver":"0.4.0-desktop","chip":"esp32c5","rev":1,"cores":1,"heap":123456,"min_heap":100000,"up":42}`
+- 事件：`EVT:task.state`、`EVT:wifi.scan.ap/band/error`、`EVT:ble.scan.dev`、`EVT:deauth.stat`、`EVT:eapol.stat`、`EVT:detect.deauth`、`EVT:monitor.stat`（v0.4.0 新增，每 2 秒）、`EVT:evilportal.state`、`EVT:evilportal.cred`
+- 主动工具（`wifi.deauth` / `wifi.beacon` / `evilportal` / `ble.spam`）必须带 `--authorized`，GUI 勾选授权后自动追加
+- 调试：`python3 chimera_ctl.py --probe`（列出并探测串口）、`python3 chimera_ctl.py --info /dev/ttyACM0`
+
+**WebUI 下载接口（v0.4.0 新增）**
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/download` | 下载页（说明 + 链接） |
+| GET | `/download/chimera_ctl.py` | 桌面控制软件源码（`Content-Disposition: attachment`） |
+| GET | `/download/README.txt` | 运行/打包说明 |
+
+所有这三条由固件内嵌的同一份文件提供（`components/webui/www/chimera_ctl.py` 与 `tools/desktop/chimera_ctl.py` 保持一致，修改后两边同步）。
 
 ---
 

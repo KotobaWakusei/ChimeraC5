@@ -72,7 +72,8 @@
       'atk.frames': '帧', 'atk.errors': '失败', 'atk.cred_user': '用户', 'atk.cred_pass': '密码',
       'atk.eapol.complete': '握手完整', 'atk.mon.total': '总帧', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '控制',
       'atk.mon.data': '数据', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
-      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL'
+      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL',
+      'about.download': '下载桌面控制软件（Windows / Linux / macOS 串口 GUI）'
     },
     en: {
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · Authorized networks only',
@@ -138,7 +139,8 @@
       'atk.frames': 'frames', 'atk.errors': 'errors', 'atk.cred_user': 'user', 'atk.cred_pass': 'pass',
       'atk.eapol.complete': 'Handshake complete', 'atk.mon.total': 'Total', 'atk.mon.mgmt': 'Mgmt', 'atk.mon.ctrl': 'Ctrl',
       'atk.mon.data': 'Data', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
-      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL'
+      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL',
+      'about.download': 'Download desktop control app (Windows / Linux / macOS serial GUI)'
     },
     ja: {
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · 認可ネットワーク専用',
@@ -204,7 +206,8 @@
       'atk.frames': 'フレーム', 'atk.errors': '失敗', 'atk.cred_user': 'ユーザー', 'atk.cred_pass': 'パスワード',
       'atk.eapol.complete': 'ハンドシェイク完全', 'atk.mon.total': '合計', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '制御',
       'atk.mon.data': 'データ', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
-      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL'
+      'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL',
+      'about.download': 'デスクトップ制御アプリをダウンロード（Windows / Linux / macOS シリアル GUI）'
     }
   };
 

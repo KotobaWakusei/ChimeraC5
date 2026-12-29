@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 #include "esp_err.h"
+#include "esp_chip_info.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "chimera_version.h"
 
 #define CHIMERA_CMD_MAX_TOKENS 8
 
@@ -28,6 +32,22 @@ static int cmd_help(int argc, char **argv)
     printf("  run <tool> [args...]     运行工具（主动类需追加 --authorized）\n");
     printf("  stop <tool>              停止工具\n");
     printf("  status <tool>            查看工具状态\n");
+    printf("  info                     打印设备信息（单行 JSON，供上位机探测/解析）\n");
+    return 0;
+}
+
+static int cmd_info(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    esp_chip_info_t ci;
+    esp_chip_info(&ci);
+    printf("INFO:{\"name\":\"ChimeraC5\",\"ver\":\"%s\",\"chip\":\"esp32c5\",\"rev\":%u,"
+           "\"cores\":%u,\"heap\":%lu,\"min_heap\":%lu,\"up\":%lu}\n",
+           CHIMERA_VERSION_FULL, (unsigned)ci.revision, (unsigned)ci.cores,
+           (unsigned long)esp_get_free_heap_size(),
+           (unsigned long)esp_get_minimum_free_heap_size(),
+           (unsigned long)(esp_timer_get_time() / 1000000LL));
     return 0;
 }
 
@@ -156,6 +176,9 @@ esp_err_t chimera_cmd_execute(const char *line)
     }
     if (strcmp(argv[0], "status") == 0) {
         return cmd_status(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "info") == 0) {
+        return cmd_info(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
     }
 
     printf("unknown command: %s (try 'help')\n", argv[0]);

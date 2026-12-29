@@ -44,6 +44,10 @@ extern const char _binary_style_css_start[];
 extern const char _binary_style_css_end[];
 extern const char _binary_app_js_start[];
 extern const char _binary_app_js_end[];
+extern const char _binary_chimera_ctl_py_start[];
+extern const char _binary_chimera_ctl_py_end[];
+extern const char _binary_desktop_readme_txt_start[];
+extern const char _binary_desktop_readme_txt_end[];
 
 /* ---------------- 通用小工具 ---------------- */
 
@@ -964,6 +968,64 @@ static esp_err_t captive_get(httpd_req_t *req)
     return httpd_resp_send(req, NULL, 0);
 }
 
+
+/* ---------------- 桌面控制软件下载（设备 WebUI 提供，替代 C5 无法实现的 USB MSC） ---------------- */
+
+static esp_err_t send_embedded_chunked(httpd_req_t *req, const char *start, const char *end,
+                                       const char *type, const char *cache, const char *disp)
+{
+    httpd_resp_set_type(req, type);
+    httpd_resp_set_hdr(req, "Cache-Control", cache);
+    if (disp != NULL) {
+        httpd_resp_set_hdr(req, "Content-Disposition", disp);
+    }
+    const size_t total = (size_t)(end - start);
+    const size_t chunk = 2048;
+    for (size_t off = 0; off < total; off += chunk) {
+        size_t n = (total - off < chunk) ? (total - off) : chunk;
+        if (httpd_resp_send_chunk(req, start + off, n) != ESP_OK) {
+            return ESP_FAIL;
+        }
+    }
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+static esp_err_t download_tool_get(httpd_req_t *req)
+{
+    return send_embedded_chunked(req, _binary_chimera_ctl_py_start, _binary_chimera_ctl_py_end,
+                                 "text/x-python; charset=utf-8", "no-cache",
+                                 "attachment; filename=\"chimera_ctl.py\"");
+}
+
+static esp_err_t download_readme_get(httpd_req_t *req)
+{
+    return send_embedded_chunked(req, _binary_desktop_readme_txt_start, _binary_desktop_readme_txt_end,
+                                 "text/plain; charset=utf-8", "no-cache",
+                                 "attachment; filename=\"README.txt\"");
+}
+
+static esp_err_t download_page_get(httpd_req_t *req)
+{
+    static const char page[] =
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<title>ChimeraC5 Download</title>"
+        "<style>body{background:#101216;color:#e6e9ef;font:14px/1.7 system-ui;padding:18px}"
+        "a{color:#3cc8ff}code{color:#4ade80}.dim{color:#8b93a3;font-size:12.5px}</style></head><body>"
+        "<h2>ChimeraC5 桌面控制软件</h2><ul>"
+        "<li><a href=\"/download/chimera_ctl.py\" download>chimera_ctl.py</a> — "
+        "Windows / Linux / macOS 串口 GUI（单文件，仅依赖 Python 标准库 + tkinter，无需 pyserial）</li>"
+        "<li><a href=\"/download/README.txt\" download>README.txt</a> — 运行、打包 exe、连接步骤说明</li>"
+        "</ul>"
+        "<p class=\"dim\">ESP32-C5 只有 USB Serial/JTAG（无 USB OTG），不能枚举成只读 U 盘；"
+        "因此控制软件由设备 WebUI 提供下载。USB 串口即控制通道（115200 8N1）。<br>"
+        "Windows 直接运行 chimera_ctl.py 需 Python 3；或用仓库内 build_windows.bat 生成 "
+        "ChimeraC5-Control.exe。</p></body></html>";
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_sendstr(req, page);
+}
+
 /* ---------------- 启动 ---------------- */
 
 esp_err_t webui_start(void)
@@ -1044,6 +1106,9 @@ esp_err_t webui_start(void)
         { .uri = "/ncsi.txt",           .method = HTTP_GET,  .handler = captive_get },
         { .uri = "/canonical.html",     .method = HTTP_GET,  .handler = captive_get },
         { .uri = "/success.txt",        .method = HTTP_GET,  .handler = captive_get },
+        { .uri = "/download",           .method = HTTP_GET,  .handler = download_page_get },
+        { .uri = "/download/chimera_ctl.py", .method = HTTP_GET, .handler = download_tool_get },
+        { .uri = "/download/README.txt",.method = HTTP_GET,  .handler = download_readme_get },
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_register_uri_handler(s_server, &uris[i]);

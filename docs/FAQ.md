@@ -99,3 +99,13 @@
 - ESP-IDF NVS 文档：<https://docs.espressif.com/projects/esp-idf/en/v5.5.4/esp32c5/api-reference/storage/nvs_flash.html>
 - 工程分区表：`partitions.csv`（nvs 0x9000/0x4000、storage 0x610000/0x1F0000）
 - 板级 Profile：`boards/xiao_esp32c5.json`（microSD SPI）
+## Q：插上电脑能显示“只读存储设备（U 盘）”并附带 Windows/Linux 控制软件吗？
+
+**结论：不能。ESP32-C5 没有 USB OTG / TinyUSB Device 控制器（只有固定功能的 USB Serial/JTAG），无法枚举成 USB 大容量存储（MSC）或任何非串口类 USB 设备。** 因此“插上显示一个只读 U 盘、里面放 exe 和 Linux 版控制软件”在 C5 硬件上做不到（与 Q1 USB 网卡同一个原因）。
+
+已落地的替代方案（v0.4.0）：
+- **USB 串口即控制通道**：插上后电脑出现 CDC-ACM 串口（Linux `/dev/ttyACM0`，Windows `COMx`），用 `tools/desktop/chimera_ctl.py`（Windows/Linux/macOS 通用 Tkinter GUI，单文件、仅标准库、自带串口层）直接控制全部功能（扫描 / BLE / 攻击监听 / 终端）。
+- **控制软件由设备“自带”下载**：连接设备热点 `ChimeraC5-XXXX` 后打开 `http://192.168.4.1/download`，即可下载 `chimera_ctl.py` 与 `README.txt`（固件内嵌，见 `docs/USAGE.md` 4.5 节）。
+- **Windows exe**：在 Windows 上运行 `tools/desktop/build_windows.bat`（PyInstaller，生成 `dist\ChimeraC5-Control.exe`），或推送到 GitHub 后从 Actions `desktop-builds` 下载；**Linux 单文件二进制** `chimera-ctl` 已在仓库 Release / dist 提供。
+
+若一定要“插上就是只读 U 盘”，需要换带 USB OTG 的芯片（ESP32-S3 / S3 / P4 + `esp_tinyusb` MSC 只读卷，把 exe 放进去），C5 无法实现。

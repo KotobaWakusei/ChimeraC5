@@ -192,11 +192,11 @@ static void beacon_task(void *arg)
 
 static esp_err_t beacon_run(int argc, char **argv)
 {
-    /* CLI：run wifi.beacon [ch] [secs] [interval_ms] [--authorized] */
+    /* CLI：run wifi.beacon [ch] [secs] [interval_ms] [mode 0|1] [--authorized] */
     if (argc >= 1) {
         long ch = strtol(argv[0], NULL, 10);
         if (ch < 1 || ch > 13) {
-            printf("usage: run wifi.beacon [ch 1-13] [secs] [interval_ms] [--authorized]\n");
+            printf("usage: run wifi.beacon [ch 1-13] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
             return ESP_ERR_INVALID_ARG;
         }
         long secs = 30;
@@ -210,11 +210,17 @@ static esp_err_t beacon_run(int argc, char **argv)
             itv = strtol(argv[2], NULL, 10);
             consumed++;
         }
+        long mode = s_mode;
+        if (argc >= 4 && argv[3][0] >= '0' && argv[3][0] <= '9') {
+            mode = strtol(argv[3], NULL, 10);
+            consumed++;
+        }
         (void)consumed;
-        if (secs < 0 || secs > 3600 || itv < 10 || itv > 1000) {
+        if (secs < 0 || secs > 3600 || itv < 10 || itv > 1000 || (mode != 0 && mode != 1)) {
+            printf("usage: run wifi.beacon [ch 1-13] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
             return ESP_ERR_INVALID_ARG;
         }
-        mod_beacon_configure((uint8_t)ch, s_mode, (uint16_t)itv, (uint16_t)secs);
+        mod_beacon_configure((uint8_t)ch, (uint8_t)mode, (uint16_t)itv, (uint16_t)secs);
     }
 
     if (s_busy) {

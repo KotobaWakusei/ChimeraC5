@@ -24,6 +24,7 @@
 - [x] 串口 CLI（`run wifi.scan` / `run ble.scan` 等命令）
 - [x] 最小 WebUI（参考 Deauther Web Interface 布局：扫描 / 蓝牙 / 设置 / 关于；`esp_http_server` + SoftAP）
 - [x] 全能 WebUI（v0.2.0，2026-12-29）：顶部 CPU/内存/运行时间状态栏（`sysmon`）、搜索/筛选/排序与停止扫描、13 项 NVS 详细设置、zh/en/ja 多语言默认中文、`/api/sysinfo` `/api/scan/stop` `/api/ble/stop` `/api/settings/reset` `/api/reboot`
+- [x] 桌面串口控制软件（v0.4.0）：`tools/desktop/chimera_ctl.py` 单文件 Tkinter GUI（Win/Linux/macOS），串口 CLI `info` / `EVT:monitor.stat`，WebUI `/download` 下发，`build_windows.bat` / `build_linux.sh` / Actions 构建（C5 无 USB OTG，做不了 USB MSC 只读 U 盘）
 - [x] 设置持久化（NVS：AP 名称/密码/加密/信道/最大连接数/隐藏、扫描主动被动/驻留/隐藏 SSID、BLE 时长、界面语言、刷新间隔）
 - [ ] 简易终端 TUI（对应 M5SHARK 的终端风格）
 

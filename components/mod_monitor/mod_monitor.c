@@ -254,6 +254,12 @@ static void monitor_task(void *arg)
             if (s_mode == MOD_MON_EAPOL) {
                 printf("EVT:eapol.stat:{\"frames\":%lu,\"m1\":%d,\"m2\":%d,\"m3\":%d,\"m4\":%d}\n",
                        (unsigned long)s_eapol_frames, s_m1, s_m2, s_m3, s_m4);
+            } else if (s_mode == MOD_MON_MONITOR) {
+                printf("EVT:monitor.stat:{\"total\":%lu,\"mgmt\":%lu,\"ctrl\":%lu,\"data\":%lu,"
+                       "\"beacon\":%lu,\"probe\":%lu,\"deauth\":%lu,\"disassoc\":%lu,\"eapol\":%lu}\n",
+                       (unsigned long)s_total, (unsigned long)s_mgmt, (unsigned long)s_ctrl,
+                       (unsigned long)s_data, (unsigned long)s_beacon, (unsigned long)s_probe_req,
+                       (unsigned long)s_deauth, (unsigned long)s_disassoc, (unsigned long)s_eapol_frames);
             }
         }
     }

@@ -2,7 +2,7 @@
 
 > 面向 ESP32-C5 的模块化无线安全研究固件 —— 把 ESP32 Marauder、GhostESP、nRFBox PRO、Biscuit、Bruce、Warwalker 的长处整合进**同一套架构**。
 >
-> **当前状态：M0 骨架 + M1 核心 + 全能 WebUI + 攻击/监听工具集 + 系统监控 + WPA3 支持（2026-12-30，v0.3.0-arsenal）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换；SoftAP 支持 WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF，可配置最大连接数与隐藏 SSID）、`wifi.scan`（2.4G / 5G 分两轮扫描，支持主动/被动与驻留时间设置，识别 WPA3 / OWE / WPA3-Enterprise 并输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、**全能 WebUI**（顶部状态栏实时显示 CPU / 内存 / 运行时间；扫描 / 蓝牙 / 设置 / 关于 四个标签；表格搜索/频段筛选/排序、可停止扫描；详细设置项；中/英/日三语言默认中文）、`sysmon` 系统监控（FreeRTOS idle 计数器算 CPU%、内部 RAM 快照，1s 采样）NVS 持久化设置（13 个键），以及 **v0.3.0 攻击/监听工具集（仅授权网络）**：`wifi.deauth` 去认证、`wifi.beacon` Beacon 泛洪、`evilportal` 钓鱼门户（DNS 劫持 + 登录页捕获）、`wifi.eapol` 握手抓包（M1–M4 识别）、`detect.deauth` 去认证检测、`wifi.monitor` 全帧计数、`ble.spam` BLE 广播刷屏；WebUI 新增「攻击」标签（授权勾选 + 目标下拉 + 7 张紧凑卡片）；默认最大性能（Wi-Fi 关闭省电、发射功率 20 dBm、CPU 240 MHz）。
+> **当前状态：M0 骨架 + M1 核心 + 全能 WebUI + 攻击/监听工具集 + 桌面串口控制软件 + 系统监控 + WPA3 支持（2026-12-30，v0.4.0-desktop）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换；SoftAP 支持 WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF，可配置最大连接数与隐藏 SSID）、`wifi.scan`（2.4G / 5G 分两轮扫描，支持主动/被动与驻留时间设置，识别 WPA3 / OWE / WPA3-Enterprise 并输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、**全能 WebUI**（顶部状态栏实时显示 CPU / 内存 / 运行时间；扫描 / 蓝牙 / 设置 / 关于 四个标签；表格搜索/频段筛选/排序、可停止扫描；详细设置项；中/英/日三语言默认中文）、`sysmon` 系统监控（FreeRTOS idle 计数器算 CPU%、内部 RAM 快照，1s 采样）NVS 持久化设置（13 个键），以及 **v0.3.0 攻击/监听工具集（仅授权网络）**：`wifi.deauth` 去认证、`wifi.beacon` Beacon 泛洪、`evilportal` 钓鱼门户（DNS 劫持 + 登录页捕获）、`wifi.eapol` 握手抓包（M1–M4 识别）、`detect.deauth` 去认证检测、`wifi.monitor` 全帧计数、`ble.spam` BLE 广播刷屏；WebUI 新增「攻击」标签（授权勾选 + 目标下拉 + 7 张紧凑卡片）；默认最大性能（Wi-Fi 关闭省电、发射功率 20 dBm、CPU 240 MHz）；**v0.4.0 新增桌面串口控制软件**（`tools/desktop/chimera_ctl.py`，Windows/Linux/macOS 通用 Tkinter GUI，单文件零第三方依赖；串口 CLI 新增 `info` / `monitor.stat` 事件；设备 WebUI 自带 `/download` 下发该工具，因 ESP32-C5 只有 USB Serial/JTAG、无 USB OTG，无法枚举成只读 U 盘）。
 
 ## 设计一句话
 
@@ -24,6 +24,12 @@ chimera-c5/
 ├── partitions.csv
 ├── boards/
 │   └── xiao_esp32c5.json          # 板级 Profile 示例（Seeed XIAO ESP32-C5）
+├── tools/
+│   └── desktop/                   # 桌面串口控制软件（Windows .exe / Linux ELF，Tkinter GUI）
+│       ├── chimera_ctl.py         # 单文件 GUI（仅标准库，自带串口层）
+│       ├── build_windows.bat      # Windows 一键 PyInstaller 打包 exe
+│       ├── build_linux.sh         # Linux 一键 PyInstaller 打包 ELF
+│       └── README.txt             # 使用 / 打包 / 为什么 C5 不能当 U 盘
 ├── docs/
 │   ├── ARCHITECTURE.md            # 架构设计（含上游项目优点对照）
 │   ├── USAGE.md                   # 使用说明（WebUI / 串口 CLI / API）
@@ -79,6 +85,8 @@ run ble.scan
 ```
 
 同时设备会开一个 WebUI 热点 `ChimeraC5-XXXX`（默认密码 `chimera1234`），手机/电脑连上后打开 `http://192.168.4.1/` 即可在网页里扫描 Wi-Fi（2.4G+5G）和 BLE 设备、搜索筛选排序、查看顶部实时 CPU/内存占用、在「攻击」标签使用全部测试/监听工具（需勾选授权确认）、修改并持久化全部设置、切换中文/English/日本語。完整说明见 [`docs/USAGE.md`](docs/USAGE.md)。
+
+桌面端也可以不连 Wi-Fi 热点，直接用 USB 线（串口 115200）控制：连上设备热点后打开 `http://192.168.4.1/download` 下载 `chimera_ctl.py`（或从仓库 `tools/desktop/` 获取），Windows 可用 `build_windows.bat` 生成 `ChimeraC5-Control.exe`，Linux 直接跑打包好的 `chimera-ctl`。详见 [`docs/USAGE.md`](docs/USAGE.md) 第 4.5 节。
 
 `run wifi.scan` 会依次扫描 2.4G 与 5G（各 1~3 秒），输出形如：
 

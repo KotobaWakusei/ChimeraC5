@@ -1,35 +1,38 @@
 # 交接说明（给本地 AI Agent / 开发者）
 
 > 仓库：`https://github.com/KotobaWakusei/ChimeraC5`（main 分支）
-> 交接日期：2026-12-30（UTC+8，v0.3.0-arsenal 攻击/监听工具集 + 最大性能 + WebUI 攻击页）
+> 交接日期：2026-12-30（UTC+8，v0.4.0-desktop：桌面串口控制软件 + WebUI /download + CLI info/monitor.stat）
 > 目标硬件：ESP32-C5（XIAO ESP32-C5 / ESP32-C5-DevKitC-1，8MB Flash）
 
 ## 1. 现在做到哪了
 
 | 模块 | 状态 | 说明 |
 |---|---|---|
-| `chimera_core` 命令总线 + Tool 注册表 | ✅ | `help / tools / run / stop / status`，主动工具 `--authorized` 闸门；`chimera_version.h` 统一版本号（`0.3.0-arsenal`）；全局射频锁 `chimera_radio_claim/release/owner`（`chimera_radio.c`） |
+| `chimera_core` 命令总线 + Tool 注册表 | ✅ | `help / tools / info / run / stop / status`，主动工具 `--authorized` 闸门；`chimera_version.h` 统一版本号（`0.4.0-desktop`）；`info` 输出单行 JSON：`INFO:{"name":"ChimeraC5","ver":"...","chip":"esp32c5","rev":N,"cores":N,"heap":N,"min_heap":N,"up":N}`（供桌面上位机探测）；全局射频锁 `chimera_radio_claim/release/owner`（`chimera_radio.c`） |
 | `radio_core` | ✅ | `esp_wifi` 初始化（STA，RAM 存储），2.4G/5G 双频 band 切换；`radio_core_start_ap(ssid, pass, ch, auth, max_conn, hidden)`（APSTA，WebUI 热点，WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF，支持最大连接数 1–4 与隐藏 SSID） |
 | `mod_scan`（`wifi.scan`） | ✅ | 2.4G / 5G 两轮扫描；每次扫描读取设置：主动/被动（`scan_active`）、`show_hidden`、`active.min/max`（`scan_min_ms/scan_max_ms`）或 `passive` 驻留；事件 `EVT:wifi.scan.band/ap/error`、`EVT:task.state`；识别 WPA3 / OWE / WPA3-Enterprise（`wpa3`/`owe` 字段）；结果缓存 128 条；扫完自动切回 2.4G |
 | `mod_ble_scan`（`ble.scan`） | ✅ | NimBLE 被动扫描，时长取设置 `ble_scan_sec`（默认 8s），结果缓存 64 条，事件 `EVT:ble.scan.dev`；导出 `mod_ble_ensure_init()` 供 ble.spam 复用 host；扫描占锁 `ble.scan` |
 | `mod_deauth`（`wifi.deauth`） | ✅ | 主动，`WIFI_2G|5G|ACTIVE`；`mod_deauth_configure(bssid,ch,band,client_or_null,secs)`；每 20ms 发 4 帧 Deauth（reason 7），`EVT:deauth.stat`，失败计数+`last_err`；结束时 `radio_core_restore_default_ap()` |
 | `mod_beacon`（`wifi.beacon`） | ✅ | 主动，`WIFI_2G|ACTIVE`；`mod_beacon_configure(ch,mode,interval,secs)`；随机 SSID 或 24 个预设 SSID；间隔 10–1000ms |
 | `mod_evilportal`（`evilportal`） | ✅ | 主动，开放 AP `Free_WiFi`（保存/恢复原 `wifi_config_t`）+ UDP :53 DNS 劫持到 192.168.4.1 + 登录页 `/portal` + `/portal/login` + 8 个 captive 路径 302 + 捕获凭据最多 8 条（`mod_evilportal_get_cred`） |
-| `mod_monitor`（`wifi.eapol` / `detect.deauth` / `wifi.monitor`） | ✅ | 被动，共用一套 promiscuous 回调，占锁 `"monitor"`，同一时刻只能开一个；EAPOL 解析 M1–M4（hostapd key info 位），detect 按源 MAC 统计 16 条，monitor 全帧计数；`mod_monitor_configure_channel(ch)`（0 = 当前 AP 信道）；结束时关闭 promiscuous + 恢复默认 AP |
+| `mod_monitor`（`wifi.eapol` / `detect.deauth` / `wifi.monitor`） | ✅ | 被动，共用一套 promiscuous 回调，占锁 `"monitor"`，同一时刻只能开一个；EAPOL 解析 M1–M4（hostapd key info 位），detect 按源 MAC 统计 16 条，monitor 全帧计数并每 2 秒发 `EVT:monitor.stat`（total/mgmt/ctrl/data/beacon/probe/deauth/disassoc/eapol）；`mod_monitor_configure_channel(ch)`（0 = 当前 AP 信道）；结束时关闭 promiscuous + 恢复默认 AP |
 | `mod_ble_spam`（`ble.spam`） | ✅ | 主动，NimBLE Broadcaster；`mod_ble_spam_configure(mode,secs)`，mode 0 混合 / 1 Apple 0x004C 0x07 / 2 Android 0x00E0 / 3 Samsung 0x0075 / 4 Windows Swift Pair 0x0006；约每 100ms 换一条广播 |
 | `chimera_settings` | ✅ | NVS 命名空间 `chimera`，13 个键：`ap_ssid ap_pass ap_auth ap_ch ap_maxconn ap_hidden sc_active sc_hidden sc_min sc_max ble_sec ui_lang ui_refresh`；load 时逐字段 sanitize，旧固件旧键缺失自动回退默认值 |
 | `sysmon`（新增） | ✅ | 1s 周期低优先级任务采样：CPU%（FreeRTOS `ulTaskGetIdleRunTimeCounter()` 差分：`100 - Δidle/Δt`，依赖 `CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y` + `CONFIG_FREERTOS_USE_TRACE_FACILITY=y`，未开启时恒 0）、内部 RAM 总量/空闲/已用%、历史最低堆、最大连续块、任务数、运行时间；`sysmon_get()` 读缓存不阻塞 HTTP |
-| `webui` | ✅ 全能版 + 攻击页 | 顶部 sticky 状态栏（每页顶端都显示 CPU%/内存%/运行时间，2s 轮询 `/api/sysinfo`）；5 标签：扫描、蓝牙、**攻击**（授权确认勾选 + 目标下拉（来自 Wi-Fi 扫描结果）+ 7 张紧凑卡片：Deauth / Beacon / Evil Portal / EAPOL / Deauth 检测 / 全帧监听 / BLE 刷屏，全部 1s 轮询 `/api/attack/status`）、设置（4 组 13 项：AP 6 项 + Wi-Fi 扫描 4 项 + BLE 1 项 + 界面语言/刷新间隔；保存/恢复默认并保存/重启设备）、关于（芯片/IDF/MAC/热点/堆/任务/运行时间/工具表）；i18n zh/en/ja 默认中文；`/api/scan/stop` `/api/ble/stop` `/api/settings/reset` `/api/reboot`、`/api/attack/status` `/api/attack/start` `/api/attack/stop`、`/portal` `/portal/login`、8 个 captive 路径；`max_uri_handlers=36`（29 条已注册）；主动工具后端校验 `authorized=1` 否则 403；结果 JSON 768B 聚合缓冲；CSS/JS 1 小时缓存 + `?v=0.3.0` |
+| `webui` | ✅ 全能版 + 攻击页 | 顶部 sticky 状态栏（每页顶端都显示 CPU%/内存%/运行时间，2s 轮询 `/api/sysinfo`）；5 标签：扫描、蓝牙、**攻击**（授权确认勾选 + 目标下拉（来自 Wi-Fi 扫描结果）+ 7 张紧凑卡片：Deauth / Beacon / Evil Portal / EAPOL / Deauth 检测 / 全帧监听 / BLE 刷屏，全部 1s 轮询 `/api/attack/status`）、设置（4 组 13 项：AP 6 项 + Wi-Fi 扫描 4 项 + BLE 1 项 + 界面语言/刷新间隔；保存/恢复默认并保存/重启设备）、关于（芯片/IDF/MAC/热点/堆/任务/运行时间/工具表）；i18n zh/en/ja 默认中文；`/api/scan/stop` `/api/ble/stop` `/api/settings/reset` `/api/reboot`、`/api/attack/status` `/api/attack/start` `/api/attack/stop`、`/portal` `/portal/login`、8 个 captive 路径；`max_uri_handlers=36`（32 条已注册）；主动工具后端校验 `authorized=1` 否则 403；结果 JSON 768B 聚合缓冲；**v0.4.0 新增 `/download`（下载页）、`/download/chimera_ctl.py`、`/download/README.txt`**（嵌入 `www/chimera_ctl.py`、`www/desktop_readme.txt`，chunked 2KB 发送，attachment 头），关于页有下载链接（i18n `about.download` zh/en/ja）；CSS/JS 1 小时缓存 + `?v=0.4.0` |
 | 串口控制台 | ✅ | `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`（Type-C 直连即日志+CLI，115200） |
+| 桌面串口控制软件 `tools/desktop/`（v0.4.0 新增） | ✅ | `chimera_ctl.py`：单文件 Tkinter GUI（约 63KB，APP_VER 1.0.0，仅标准库，自带串口层 POSIX termios / Windows ctypes，无 pyserial）；顶栏串口选择/自动探测（发 `info` 找 `INFO:`）/连接；5 标签：概览（info 表 5s 刷新 + 快捷命令）、Wi-Fi 扫描（含 WPA3/OWE 标记、筛选、选行设目标）、BLE 扫描、攻击/监听（授权勾选 gating + 目标下拉 + 7 卡：Deauth / Beacon(含 mode) / Evil Portal（凭据流）/ EAPOL（M1–M4 点亮）/ Deauth 检测 / 全帧监听（monitor.stat 计数）/ BLE 刷屏）、终端/日志（着色、任意命令、清除/保存）；1.5s 轮询 `status <tool>`；`--probe` / `--info <port>` CLI 调试；`build_windows.bat`（PyInstaller `--onefile --windowed --name ChimeraC5-Control`）、`build_linux.sh`、`README.txt`；`.github/workflows/desktop.yml` 云端构建 Win exe + Linux ELF；**ESP32-C5 只有 USB Serial/JTAG 无 USB OTG，不能枚举只读 U 盘（MSC）**，因此控制软件改由 WebUI `/download` 提供，串口即控制通道 |
 | `sdkconfig.defaults` | ✅ | BLE NimBLE Observer + Broadcaster + `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y`（`=240`）+ `CONFIG_FREERTOS_USE_TRACE_FACILITY=y` + `CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y` |
 | 文档 | ✅ | `README.md`、`docs/USAGE.md`（WebUI/API/设置项/性能说明已更新）、`docs/FAQ.md`、`docs/ROADMAP.md`、本文件 |
 
 ## 2. 验证状态（重要，先看这里）
 
 - ✅ 上一版（`2b91dd4` / `8adf98e`）完整 `idf.py build` 已通过：`chimera-c5.bin` 0x142ef0 字节（1,322,736 B），`merged-chimera-c5.bin` 0x152ef0 字节（1,388,272 B）。
-- ✅ 本版（v0.3.0-arsenal，攻击/监听工具集 + WebUI 攻击页 + 最大性能）完整 `idf.py build` 已通过（2026-12-30，commit 见下）：`chimera-c5.bin` = 0x15d6c0 字节（1,431,232 B），`merged-chimera-c5.bin` = 0x16d6c0 字节（1,496,768 B，可从 0x0 直接刷）；`sdkconfig` 已确认 `CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y`、`CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y` / `=240`。
+- ✅ 上一版（v0.3.0-arsenal，攻击/监听工具集 + WebUI 攻击页 + 最大性能）完整 `idf.py build` 已通过（2026-12-30，commit `c096561`）：`chimera-c5.bin` = 0x15d6c0 字节（1,431,232 B），`merged-chimera-c5.bin` = 0x16d6c0 字节（1,496,768 B，可从 0x0 直接刷）。
+- ✅ 本版（v0.4.0-desktop，桌面串口控制软件 + `/download` + CLI `info`/`monitor.stat`/beacon mode）完整 `idf.py build` 已通过（2026-12-30）：`chimera-c5.bin` = 0x16e670 字节（1,500,784 B，app 分区 3MB 剩余约 52%），`merged-chimera-c5.bin` = 0x17e670 字节（1,566,320 B，可从 0x0 直接刷；sha256 `5e8accd4…d3da`）；`sdkconfig` 已确认 `CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y`、`CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y`。
+- ✅ 桌面工具验证：`tools/desktop/chimera_ctl.py` 用伪设备 PTY + Xvfb 做全流程冒烟（连接 / info / 扫描含转义 SSID / 选目标 / 授权 gating / deauth / beacon / evilportal 凭据 / eapol M1–M4 / detect / monitor / ble.spam / 超长命令拒绝 / 断开）全部通过；Linux 二进制 `tools/desktop/dist/chimera-ctl`（PyInstaller onefile，系统 Python 3.10 + Tk 8.6，约 11MB）实测 `--probe`、PTY `--info`、Xvfb 下 GUI 启动正常。**Windows exe 未在本机构建**（无 Wine/Windows），需在 Windows 跑 `build_windows.bat` 或由 GitHub Actions `desktop-builds` 产出。
 - ✅ 上一版（v0.2.0-webui，全能 WebUI + sysmon）完整 `idf.py build` 通过：`chimera-c5.bin` = 0x14ca30 字节（1,362,480 B，app 分区 3MB，剩余约 54%），`merged-chimera-c5.bin` = 0x15ca30 字节（1,428,016 B，可从 0x0 直接刷）；sha256 见 `dist/sha256sums.txt`（构建时修掉一处笔误：`info_get` 里 `httpd_resp_send_chunk(&w.req, ...)` 应为 `w.req`）。
-- ⚠️ 尚未实机上板验证（WebUI 页面交互、sysmon CPU 读数、BLE 扫描、NVS 设置、WPA3 AP、全部攻击/监听工具均未真机跑过）。
+- ⚠️ 尚未实机上板验证（WebUI 页面交互、sysmon CPU 读数、BLE 扫描、NVS 设置、WPA3 AP、全部攻击/监听工具、`/download`、桌面软件真机串口连接均未真机跑过）。
 
 ## 3. 本地接手步骤
 
