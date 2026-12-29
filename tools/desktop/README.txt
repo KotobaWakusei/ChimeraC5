@@ -8,7 +8,8 @@ ChimeraC5 Control —— 桌面串口控制工具（Windows / Linux / macOS）
   - Wi-Fi 2.4G/5G 扫描结果表格、BLE 扫描结果表格
   - 攻击 / 监听面板：Deauth、Beacon 泛洪、Evil Portal、EAPOL 抓包、
     Deauth 检测、全帧监听、BLE 广播刷屏
-  - 终端日志 + 任意 CLI 命令（help / tools / info / run / stop / status）
+  - 设置：串口 get/set/reset/reboot 读写 NVS 设置（热点 / 扫描 / BLE / 界面），与 WebUI 设置页同字段
+  - 终端日志 + 任意 CLI 命令（help / tools / info / get / set / reset / reboot / run / stop / status）
   - 只依赖 Python 标准库（tkinter + 自带串口层），不需要 pyserial
 
   仅限你拥有或已获书面授权的网络与设备；主动工具必须勾选“授权确认”，
@@ -29,7 +30,10 @@ ChimeraC5 Control —— 桌面串口控制工具（Windows / Linux / macOS）
     1) USB 线连设备（USB Serial/JTAG 口），打开程序，点“自动检测”或手动选串口
     2) 点“连接”（程序自动发 info，可看到设备版本）
     3) 「Wi-Fi 扫描」开始扫描；「攻击 / 监听」选目标、勾选授权、启动工具
-    4) 所有原始输出都在「终端 / 日志」里
+    4) 「设置」页可读取/修改/恢复默认/重启设备（热点项重启后生效）
+    5) 所有原始输出都在「终端 / 日志」里
+  WebUI 的「攻击」页全帧监听卡片新增「下载 PCAP（Wireshark）」：GET /api/pcap 返回最近 64 帧
+  （每帧最多 240 字节，链路类型 105 IEEE 802.11），可直接用 Wireshark 打开。
 
 三、命令行辅助
   python3 chimera_ctl.py --probe          列出串口并探测哪些是 ChimeraC5

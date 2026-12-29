@@ -898,12 +898,13 @@ static esp_err_t attack_status_get(httpd_req_t *req)
 
     cw_printf(&w, "\"monitor\":{\"running\":%s,\"mode\":%u,\"ch\":%u,\"total\":%lu,\"mgmt\":%lu,"
                   "\"ctrl\":%lu,\"data\":%lu,\"beacon\":%lu,\"probe\":%lu,\"deauth\":%lu,"
-                  "\"disassoc\":%lu,\"eapol\":%lu},",
+                  "\"disassoc\":%lu,\"eapol\":%lu,\"pcap\":%d},",
               (ms.running && ms.mode == MOD_MON_MONITOR) ? "true" : "false",
               (unsigned)ms.mode, (unsigned)ms.channel,
               (unsigned long)ms.total, (unsigned long)ms.mgmt, (unsigned long)ms.ctrl,
               (unsigned long)ms.data, (unsigned long)ms.beacon, (unsigned long)ms.probe_req,
-              (unsigned long)ms.deauth, (unsigned long)ms.disassoc, (unsigned long)ms.eapol_frames);
+              (unsigned long)ms.deauth, (unsigned long)ms.disassoc, (unsigned long)ms.eapol_frames,
+              mod_monitor_pcap_count());
 
     mod_ble_spam_status_t bs;
     mod_ble_spam_get_status(&bs);
@@ -1026,6 +1027,54 @@ static esp_err_t download_page_get(httpd_req_t *req)
     return httpd_resp_sendstr(req, page);
 }
 
+
+/* ---------------- PCAP 抓包下载（wifi.monitor 的环形缓冲 → 标准 pcap 文件） ---------------- */
+
+static void put_le32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v & 0xff);
+    p[1] = (uint8_t)((v >> 8) & 0xff);
+    p[2] = (uint8_t)((v >> 16) & 0xff);
+    p[3] = (uint8_t)((v >> 24) & 0xff);
+}
+
+static esp_err_t pcap_get(httpd_req_t *req)
+{
+    int n = mod_monitor_pcap_count();
+    httpd_resp_set_type(req, "application/vnd.tcpdump.pcap");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"chimera-c5.pcap\"");
+
+    /* pcap 全局头：magic 0xa1b2c3d4 / v2.4 / snaplen 240 / linktype 105 (IEEE 802.11) */
+    static const uint8_t gh[24] = {
+        0xd4, 0xc3, 0xb2, 0xa1, 0x02, 0x00, 0x04, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0xf0, 0x00, 0x00, 0x00, 0x69, 0x00, 0x00, 0x00
+    };
+    if (httpd_resp_send_chunk(req, (const char *)gh, sizeof(gh)) != ESP_OK) {
+        return ESP_FAIL;
+    }
+
+    mod_monitor_pcap_frame_t f;
+    for (int i = 0; i < n; i++) {
+        if (!mod_monitor_pcap_copy(i, &f)) {
+            continue;
+        }
+        uint8_t rh[16];
+        put_le32(&rh[0], f.ts_sec);
+        put_le32(&rh[4], f.ts_usec);
+        put_le32(&rh[8], f.cap_len);
+        put_le32(&rh[12], f.orig_len);
+        if (httpd_resp_send_chunk(req, (const char *)rh, sizeof(rh)) != ESP_OK) {
+            return ESP_FAIL;
+        }
+        if (f.cap_len > 0 && httpd_resp_send_chunk(req, (const char *)f.data, f.cap_len) != ESP_OK) {
+            return ESP_FAIL;
+        }
+    }
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
 /* ---------------- 启动 ---------------- */
 
 esp_err_t webui_start(void)
@@ -1109,6 +1158,7 @@ esp_err_t webui_start(void)
         { .uri = "/download",           .method = HTTP_GET,  .handler = download_page_get },
         { .uri = "/download/chimera_ctl.py", .method = HTTP_GET, .handler = download_tool_get },
         { .uri = "/download/README.txt",.method = HTTP_GET,  .handler = download_readme_get },
+        { .uri = "/api/pcap",           .method = HTTP_GET,  .handler = pcap_get },
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_register_uri_handler(s_server, &uris[i]);

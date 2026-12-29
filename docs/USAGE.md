@@ -1,4 +1,4 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件，v0.4.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令，v0.5.0）
 
 > 适用版本：`0.2.0-webui`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
@@ -108,7 +108,7 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 | **Evil Portal 钓鱼门户** | 开一个开放热点 `Free_WiFi`，DNS 把任意域名劫持到本机并弹出登录页 | 无（启动 / 停止） | 捕获的账号密码实时显示在卡片下方；`/portal` 为登录页；`/portal/login` 接收 `user`/`pass`；`/generate_204` `/hotspot-detect.html` `/connecttest.txt` 等 captive 探测路径会 302 到 `/portal`；最多保存 8 条捕获记录；停止时恢复原 AP 配置 |
 | **EAPOL 握手抓包** | 被动监听目标 BSSID 的 WPA/WPA2 四次握手（只收不发） | 目标（下拉）、秒数（1–3600，默认 60） | 卡片右侧 M1–M4 指示灯，收到 M1+M2 时推断“握手完整”（可配合 Deauth 让客户端重连触发握手） |
 | **Deauth 检测** | 被动监听信道上的 Deauth/Disassoc 帧，按发送源 MAC 统计 | 信道（0 = 当前 AP 信道） | 列表：`来源 MAC / 信道 / RSSI / 次数 / 类型(reason)`，最多 16 条 |
-| **全帧监听** | 统计信道上的管理/控制/数据帧 | 信道（0 = 当前 AP 信道） | 显示 `总帧 / 管理 / 控制 / 数据 / Beacon / Probe / Deauth / Disassoc / EAPOL` |
+| **全帧监听** | 统计信道上的管理/控制/数据帧；同时环形缓冲最近 64 帧（每帧最多 240 字节） | 信道（0 = 当前 AP 信道） | 显示 `总帧 / 管理 / 控制 / 数据 / Beacon / Probe / Deauth / Disassoc / EAPOL`；卡片底部「下载 PCAP（Wireshark）」链接 → `GET /api/pcap`（链路类型 105 IEEE 802.11，停止监听后仍可下载，下次启动监听时清空） |
 | **BLE 广播刷屏** | 轮换 Apple 邻近配对 / Android Fast Pair / Samsung Easy Setup / Windows Swift Pair / 随机厂商广播 | 模式（0 混合 / 1 Apple / 2 Android / 3 Samsung / 4 Windows）、秒数 | 约每 100ms 换一条广播，显示已发送/错误数；需 NimBLE Broadcaster 角色（已默认开启） |
 
 **注意事项**
@@ -123,7 +123,8 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/attack/status` | 聚合状态 JSON：`radio`（当前占用者）、`deauth`、`beacon`、`portal`（含 `creds[]`）、`eapol`（`m1..m4,complete`）、`detect`（`list[]`）、`monitor`（计数）、`blespam` |
+| GET | `/api/attack/status` | 聚合状态 JSON：`radio`（当前占用者）、`deauth`、`beacon`、`portal`（含 `creds[]`）、`eapol`（`m1..m4,complete`）、`detect`（`list[]`）、`monitor`（计数 + `pcap` 已缓冲帧数）、`blespam` |
+| GET | `/api/pcap` | 下载全帧监听缓冲的 pcap 文件（`chimera-c5.pcap`；64 帧环形，≤240 字节/帧，约 16KB 堆内存，仅 wifi.monitor 启动时分配） |
 | POST | `/api/attack/start` | 表单 `tool=deauth|beacon|portal|eapol|detect|monitor|blespam`；主动工具必须带 `authorized=1`，否则 403；参数见下表 |
 | POST | `/api/attack/stop` | 表单 `tool=...`（也支持 `scan` / `blescan`） |
 | GET | `/portal` | Evil Portal 登录页（未运行时 404） |
@@ -212,11 +213,12 @@ curl http://192.168.4.1/api/ble/results       # 取 BLE 结果
 curl -X POST http://192.168.4.1/api/ble/stop  # 停止 BLE 扫描
 curl http://192.168.4.1/api/info              # 设备信息 + 工具列表
 curl http://192.168.4.1/api/attack/status     # 攻击/监听聚合状态（见 3.4）
+curl -o chimera-c5.pcap http://192.168.4.1/api/pcap  # 下载全帧监听抓到的 pcap（Wireshark 打开）
 ```
 
 ### 3.8 性能与实现要点
 
-- 后端：结果 JSON 用聚合缓冲（768B 一次 flush）替代逐行 chunk，减少 HTTP 分块发送次数；CSS/JS 设置 `Cache-Control: public, max-age=3600`，HTML 引用带 `?v=0.4.0` 版本号做缓存失效；`/favicon.ico` 直接 204。
+- 后端：结果 JSON 用聚合缓冲（768B 一次 flush）替代逐行 chunk，减少 HTTP 分块发送次数；CSS/JS 设置 `Cache-Control: public, max-age=3600`，HTML 引用带 `?v=0.5.0` 版本号做缓存失效；`/favicon.ico` 直接 204。
 - 前端：仅在当前标签页 + 页面可见（`visibilitychange`）时轮询；JSON 与上次完全一致时不重建 DOM；表格行只拼一次 `innerHTML`；所有动态文本经 `esc()` 转义。
 - 固件：`sysmon` 采样任务优先级 1、栈 3072B，每秒一次快照，HTTP 处理函数只读缓存，不阻塞 Web 服务。
 
@@ -230,6 +232,10 @@ curl http://192.168.4.1/api/attack/status     # 攻击/监听聚合状态（见 
 help                       显示帮助
 tools                      列出已注册工具（9 个）
 info                       设备信息单行 JSON（供上位机探测）
+get [key]                  读取设置（key=value 多行，末行 get: ok；key 省略读全部）
+set <key> <value>          修改一项设置并保存到 NVS（热点项重启生效；ap_ssid 用 - 表示清空）
+reset                      恢复默认设置并保存（重启生效）
+reboot                     重启设备
 run wifi.scan              启动双频 Wi-Fi 扫描（非阻塞，结果边扫边打印；参数取设置）
 status wifi.scan           查看状态：idle / running / stopping
 stop wifi.scan             停止扫描
@@ -265,6 +271,7 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 
 - 扫描出错时输出 `EVT:wifi.scan.error:{"band":"...","err":"..."}`。
 - 命令行在 `stdin` 上按行读取，一行最多 192 字节、最多 8 个 token。
+- `set` 合法键（与 WebUI `/api/settings` JSON 字段同名）：`ap_ssid`（≤31 ASCII，`-`=清空自动 SSID）、`ap_pass`（8–63 ASCII）、`ap_auth`（open|wpa2|wpa2_wpa3|wpa3）、`ap_channel`（1–13）、`ap_max_conn`（1–4）、`ap_hidden`（0/1）、`scan_active`（0/1）、`scan_show_hidden`（0/1）、`scan_min_ms`（20–500）、`scan_max_ms`（40–1000 且 ≥ min）、`ble_scan_sec`（2–60）、`ui_lang`（zh|en|ja）、`ui_refresh_ms`（500–5000）。非法值回 `refused: ...`。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
@@ -287,6 +294,7 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 **界面**
 1. 顶栏：串口下拉（刷新 / 自动检测 → 逐个串口发 `info` 探测）/ 连接·断开 / 已连接状态 / 设备名+版本
 2. **概览**：名称、固件版本、芯片、核心数、空闲堆、历史最低堆、运行时间（每 5 秒自动 `info`）；快捷按钮 `info` / `tools` / `help` / 开始扫描
+2.5 **设置（v0.5.0 / APP 1.1.0 新增）**：连接后自动 `get` 填充 13 项设置（热点 AP 6 项 + 扫描 5 项 + BLE 时长 + 界面语言/刷新）；「应用设置」逐条发 `set`（约 120ms 间隔），「恢复默认」发 `reset` 后自动重读，「重启设备」发 `reboot`（带确认框）；数值范围本地预校验
 3. **Wi-Fi 扫描**：结果表格（SSID/BSSID/信道/频段/信号/加密，含 WPA3·OWE 标记）、统计（2.4G/5G/合计/最强）、筛选框；点选一行自动填入攻击目标
 4. **BLE 扫描**：名称/MAC/类型/信号
 5. **攻击 / 监听（需授权）**：顶部授权勾选框（未勾选时主动工具按钮禁用）+ 目标下拉（取扫描结果）+ 可手改 BSSID/信道/频段；7 张卡片：Deauth、Beacon 泛洪（含模式 0/1）、Evil Portal（捕获记录实时显示）、EAPOL（M1–M4 点亮 + 握手完整提示）、Deauth 检测（事件列表）、全帧监听（每 2 秒 `EVT:monitor.stat` 计数）、BLE 广播刷屏

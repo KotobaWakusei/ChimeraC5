@@ -8,6 +8,9 @@
 #include "esp_chip_info.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "chimera_settings.h"
 #include "chimera_version.h"
 
 #define CHIMERA_CMD_MAX_TOKENS 8
@@ -33,6 +36,13 @@ static int cmd_help(int argc, char **argv)
     printf("  stop <tool>              停止工具\n");
     printf("  status <tool>            查看工具状态\n");
     printf("  info                     打印设备信息（单行 JSON，供上位机探测/解析）\n");
+    printf("  get [key]                读取设置（key=value，末行 get: ok）\n");
+    printf("  set <key> <value>        修改设置并保存到 NVS（热点项重启后生效）\n");
+    printf("  reset                    恢复默认设置并保存\n");
+    printf("  reboot                   重启设备\n");
+    printf("  keys: ap_ssid ap_pass ap_auth ap_channel ap_max_conn ap_hidden\n");
+    printf("        scan_active scan_show_hidden scan_min_ms scan_max_ms\n");
+    printf("        ble_scan_sec ui_lang ui_refresh_ms\n");
     return 0;
 }
 
@@ -134,6 +144,186 @@ static int cmd_status(int argc, char **argv)
     return 0;
 }
 
+
+/* ---------------- 设置读写（串口 / 桌面上位机用） ---------------- */
+
+static bool s_valid_ascii(const char *s, bool allow_empty)
+{
+    if (s[0] == '\0') {
+        return allow_empty;
+    }
+    for (const char *p = s; *p != '\0'; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x20 || c > 0x7e || c == '"' || c == '\\') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool s_parse_long(const char *s, long min, long max, long *out)
+{
+    if (s == NULL || s[0] == '\0') {
+        return false;
+    }
+    char *end = NULL;
+    long v = strtol(s, &end, 10);
+    if (end == s || *end != '\0' || v < min || v > max) {
+        return false;
+    }
+    *out = v;
+    return true;
+}
+
+static void s_print_kv(const char *k, const char *v)
+{
+    printf("%s=%s\n", k, v);
+}
+
+static int cmd_get(int argc, char **argv)
+{
+    chimera_settings_t c;
+    chimera_settings_load(&c);
+    const char *key = (argc >= 2) ? argv[1] : NULL;
+
+    if (key == NULL || strcmp(key, "ap_ssid") == 0) s_print_kv("ap_ssid", c.ap_ssid);
+    if (key == NULL || strcmp(key, "ap_pass") == 0) s_print_kv("ap_pass", c.ap_pass);
+    if (key == NULL || strcmp(key, "ap_auth") == 0) s_print_kv("ap_auth", c.ap_auth);
+    if (key == NULL || strcmp(key, "ap_channel") == 0) printf("ap_channel=%u\n", (unsigned)c.ap_channel);
+    if (key == NULL || strcmp(key, "ap_max_conn") == 0) printf("ap_max_conn=%u\n", (unsigned)c.ap_max_conn);
+    if (key == NULL || strcmp(key, "ap_hidden") == 0) printf("ap_hidden=%u\n", (unsigned)c.ap_hidden);
+    if (key == NULL || strcmp(key, "scan_active") == 0) printf("scan_active=%u\n", (unsigned)c.scan_active);
+    if (key == NULL || strcmp(key, "scan_show_hidden") == 0) printf("scan_show_hidden=%u\n", (unsigned)c.scan_show_hidden);
+    if (key == NULL || strcmp(key, "scan_min_ms") == 0) printf("scan_min_ms=%u\n", (unsigned)c.scan_min_ms);
+    if (key == NULL || strcmp(key, "scan_max_ms") == 0) printf("scan_max_ms=%u\n", (unsigned)c.scan_max_ms);
+    if (key == NULL || strcmp(key, "ble_scan_sec") == 0) printf("ble_scan_sec=%u\n", (unsigned)c.ble_scan_sec);
+    if (key == NULL || strcmp(key, "ui_lang") == 0) s_print_kv("ui_lang", c.ui_lang);
+    if (key == NULL || strcmp(key, "ui_refresh_ms") == 0) printf("ui_refresh_ms=%u\n", (unsigned)c.ui_refresh_ms);
+    if (key != NULL &&
+        strcmp(key, "ap_ssid") != 0 && strcmp(key, "ap_pass") != 0 && strcmp(key, "ap_auth") != 0 &&
+        strcmp(key, "ap_channel") != 0 && strcmp(key, "ap_max_conn") != 0 && strcmp(key, "ap_hidden") != 0 &&
+        strcmp(key, "scan_active") != 0 && strcmp(key, "scan_show_hidden") != 0 &&
+        strcmp(key, "scan_min_ms") != 0 && strcmp(key, "scan_max_ms") != 0 &&
+        strcmp(key, "ble_scan_sec") != 0 && strcmp(key, "ui_lang") != 0 && strcmp(key, "ui_refresh_ms") != 0) {
+        printf("refused: unknown key %s\n", key);
+        return -1;
+    }
+    printf("get: ok\n");
+    return 0;
+}
+
+static int cmd_set(int argc, char **argv)
+{
+    if (argc < 3) {
+        printf("usage: set <key> <value>\n");
+        return -1;
+    }
+    const char *key = argv[1];
+    const char *val = argv[2];
+    chimera_settings_t c;
+    chimera_settings_load(&c);
+
+    long n = 0;
+    if (strcmp(key, "ap_ssid") == 0) {
+        if (strcmp(val, "-") == 0) {
+            val = ""; /* '-' = 空字符串（自动 SSID），因为串口按空格分词写不出空参数 */
+        }
+        if (strlen(val) > 31 || !s_valid_ascii(val, true)) {
+            printf("refused: invalid ap_ssid (ascii, <=31)\n");
+            return -1;
+        }
+        snprintf(c.ap_ssid, sizeof(c.ap_ssid), "%s", val);
+    } else if (strcmp(key, "ap_pass") == 0) {
+        size_t l = strlen(val);
+        if (l < 8 || l > 63 || !s_valid_ascii(val, false)) {
+            printf("refused: invalid ap_pass (ascii, 8-63)\n");
+            return -1;
+        }
+        snprintf(c.ap_pass, sizeof(c.ap_pass), "%s", val);
+    } else if (strcmp(key, "ap_auth") == 0) {
+        if (strcmp(val, "open") != 0 && strcmp(val, "wpa2") != 0 &&
+            strcmp(val, "wpa2_wpa3") != 0 && strcmp(val, "wpa3") != 0) {
+            printf("refused: invalid ap_auth (open|wpa2|wpa2_wpa3|wpa3)\n");
+            return -1;
+        }
+        snprintf(c.ap_auth, sizeof(c.ap_auth), "%s", val);
+    } else if (strcmp(key, "ui_lang") == 0) {
+        if (strcmp(val, "zh") != 0 && strcmp(val, "en") != 0 && strcmp(val, "ja") != 0) {
+            printf("refused: invalid ui_lang (zh|en|ja)\n");
+            return -1;
+        }
+        snprintf(c.ui_lang, sizeof(c.ui_lang), "%s", val);
+    } else if (strcmp(key, "ap_channel") == 0) {
+        if (!s_parse_long(val, 1, 13, &n)) { printf("refused: invalid ap_channel (1-13)\n"); return -1; }
+        c.ap_channel = (uint8_t)n;
+    } else if (strcmp(key, "ap_max_conn") == 0) {
+        if (!s_parse_long(val, 1, 4, &n)) { printf("refused: invalid ap_max_conn (1-4)\n"); return -1; }
+        c.ap_max_conn = (uint8_t)n;
+    } else if (strcmp(key, "ap_hidden") == 0) {
+        if (!s_parse_long(val, 0, 1, &n)) { printf("refused: invalid ap_hidden (0|1)\n"); return -1; }
+        c.ap_hidden = (uint8_t)n;
+    } else if (strcmp(key, "scan_active") == 0) {
+        if (!s_parse_long(val, 0, 1, &n)) { printf("refused: invalid scan_active (0|1)\n"); return -1; }
+        c.scan_active = (uint8_t)n;
+    } else if (strcmp(key, "scan_show_hidden") == 0) {
+        if (!s_parse_long(val, 0, 1, &n)) { printf("refused: invalid scan_show_hidden (0|1)\n"); return -1; }
+        c.scan_show_hidden = (uint8_t)n;
+    } else if (strcmp(key, "scan_min_ms") == 0) {
+        if (!s_parse_long(val, 20, 500, &n)) { printf("refused: invalid scan_min_ms (20-500)\n"); return -1; }
+        c.scan_min_ms = (uint16_t)n;
+    } else if (strcmp(key, "scan_max_ms") == 0) {
+        if (!s_parse_long(val, 40, 1000, &n)) { printf("refused: invalid scan_max_ms (40-1000)\n"); return -1; }
+        c.scan_max_ms = (uint16_t)n;
+    } else if (strcmp(key, "ble_scan_sec") == 0) {
+        if (!s_parse_long(val, 2, 60, &n)) { printf("refused: invalid ble_scan_sec (2-60)\n"); return -1; }
+        c.ble_scan_sec = (uint16_t)n;
+    } else if (strcmp(key, "ui_refresh_ms") == 0) {
+        if (!s_parse_long(val, 500, 5000, &n)) { printf("refused: invalid ui_refresh_ms (500-5000)\n"); return -1; }
+        c.ui_refresh_ms = (uint16_t)n;
+    } else {
+        printf("refused: unknown key %s\n", key);
+        return -1;
+    }
+
+    if (c.scan_max_ms < c.scan_min_ms) {
+        printf("refused: scan_max_ms must be >= scan_min_ms\n");
+        return -1;
+    }
+    esp_err_t e = chimera_settings_save(&c);
+    if (e != ESP_OK) {
+        printf("err: save failed: %s\n", esp_err_to_name(e));
+        return -1;
+    }
+    printf("set %s: ok\n", key);
+    return 0;
+}
+
+static int cmd_reset(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    chimera_settings_t c;
+    chimera_settings_defaults(&c);
+    esp_err_t e = chimera_settings_save(&c);
+    if (e != ESP_OK) {
+        printf("err: save failed: %s\n", esp_err_to_name(e));
+        return -1;
+    }
+    printf("reset: ok (reboot required)\n");
+    return 0;
+}
+
+static int cmd_reboot(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    printf("rebooting...\n");
+    fflush(stdout);
+    vTaskDelay(pdMS_TO_TICKS(150));
+    esp_restart();
+    return 0;
+}
+
 esp_err_t chimera_cmd_bus_init(void)
 {
     printf("ChimeraC5 command bus ready. Type 'help'.\n");
@@ -179,6 +369,18 @@ esp_err_t chimera_cmd_execute(const char *line)
     }
     if (strcmp(argv[0], "info") == 0) {
         return cmd_info(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "get") == 0) {
+        return cmd_get(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "set") == 0) {
+        return cmd_set(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "reset") == 0) {
+        return cmd_reset(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "reboot") == 0) {
+        return cmd_reboot(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
     }
 
     printf("unknown command: %s (try 'help')\n", argv[0]);

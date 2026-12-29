@@ -69,6 +69,26 @@ typedef struct {
     uint8_t  last_reason;
 } mod_detect_entry_t;
 
+/*
+ * PCAP 抓包（仅 wifi.monitor 模式）：
+ * 环形缓冲最近 MOD_MONITOR_PCAP_MAX 帧（每帧截断到 240 字节），停止监听后仍保留，
+ * 下一次启动 wifi.monitor 时清空重来。WebUI 通过 GET /api/pcap 下载标准 pcap 文件
+ * （链路类型 105 = IEEE 802.11），可直接用 Wireshark 打开。
+ */
+#define MOD_MONITOR_PCAP_MAX     64
+#define MOD_MONITOR_PCAP_SNAPLEN 240
+
+typedef struct {
+    uint32_t ts_sec;
+    uint32_t ts_usec;
+    uint16_t cap_len;
+    uint16_t orig_len;
+    uint8_t  data[MOD_MONITOR_PCAP_SNAPLEN];
+} mod_monitor_pcap_frame_t;
+
+int mod_monitor_pcap_count(void);
+bool mod_monitor_pcap_copy(int idx, mod_monitor_pcap_frame_t *out);
+
 /* 配置 EAPOL 目标（WebUI / CLI 共用） */
 void mod_eapol_configure(const uint8_t bssid[6], uint8_t channel, uint8_t band, uint16_t secs);
 

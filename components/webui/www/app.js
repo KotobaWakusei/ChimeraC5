@@ -73,6 +73,7 @@
       'atk.eapol.complete': '握手完整', 'atk.mon.total': '总帧', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '控制',
       'atk.mon.data': '数据', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
       'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL',
+      'atk.pcap.dl': '下载 PCAP（Wireshark）', 'atk.pcap.n': '已抓 {n} 帧（保留最近 64 帧，每帧最多 240 字节）',
       'about.download': '下载桌面控制软件（Windows / Linux / macOS 串口 GUI）'
     },
     en: {
@@ -140,6 +141,7 @@
       'atk.eapol.complete': 'Handshake complete', 'atk.mon.total': 'Total', 'atk.mon.mgmt': 'Mgmt', 'atk.mon.ctrl': 'Ctrl',
       'atk.mon.data': 'Data', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
       'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL',
+      'atk.pcap.dl': 'Download PCAP (Wireshark)', 'atk.pcap.n': '{n} frames captured (last 64 kept, 240 B max per frame)',
       'about.download': 'Download desktop control app (Windows / Linux / macOS serial GUI)'
     },
     ja: {
@@ -207,6 +209,7 @@
       'atk.eapol.complete': 'ハンドシェイク完全', 'atk.mon.total': '合計', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '制御',
       'atk.mon.data': 'データ', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
       'atk.mon.disassoc': 'Disassoc', 'atk.mon.eapol': 'EAPOL',
+      'atk.pcap.dl': 'PCAP をダウンロード（Wireshark）', 'atk.pcap.n': '{n} フレーム捕捉（直近 64 フレーム・各最大 240 バイト）',
       'about.download': 'デスクトップ制御アプリをダウンロード（Windows / Linux / macOS シリアル GUI）'
     }
   };
@@ -579,6 +582,10 @@
     } else {
       $('monitor-stats').innerHTML = '';
     }
+    const pcapN = mo.pcap || 0;
+    const pcapDl = $('pcap-dl');
+    if (pcapDl) pcapDl.hidden = !(pcapN > 0);
+    if ($('pcap-info')) $('pcap-info').textContent = pcapN > 0 ? t('atk.pcap.n').replace('{n}', pcapN) : '';
 
     const bs = d.blespam || {};
     syncBtns('blespam', bs.running);

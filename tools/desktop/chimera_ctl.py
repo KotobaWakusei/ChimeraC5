@@ -24,7 +24,7 @@ import threading
 import time
 
 APP_NAME = "ChimeraC5 Control"
-APP_VER = "1.0.0"
+APP_VER = "1.1.0"
 BAUD = 115200
 
 TOOL_LABEL = {
@@ -40,6 +40,10 @@ TOOL_LABEL = {
 }
 
 ACTIVE_TOOLS = {"wifi.deauth", "wifi.beacon", "evilportal", "ble.spam"}
+
+SETTING_KEYS = ("ap_ssid", "ap_pass", "ap_auth", "ap_channel", "ap_max_conn", "ap_hidden",
+                "scan_active", "scan_show_hidden", "scan_min_ms", "scan_max_ms",
+                "ble_scan_sec", "ui_lang", "ui_refresh_ms")
 MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 
 
@@ -373,7 +377,7 @@ class Device:
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, ttk
+    from tkinter import filedialog, messagebox, ttk
 except Exception as _e:  # pragma: no cover
     sys.stderr.write("无法加载 tkinter：%s\nWindows/macOS 请用官方 Python 安装包（自带 tkinter）；"
                      "Linux 请安装 python3-tk。\n" % _e)
@@ -405,6 +409,9 @@ class App:
         self.info_vars = {}
         self.m_labels = {}
         self.scan_sum = {}
+        self.set_vars = {}
+        self._set_buf = {}
+        self._set_queue = []
 
         self.mono = ("Consolas", 10) if os.name == "nt" else ("DejaVu Sans Mono", 10)
         self.root.title("%s %s — ChimeraC5 串口控制台（仅限授权网络）" % (APP_NAME, APP_VER))
@@ -502,17 +509,20 @@ class App:
         tab_scan = ttk.Frame(self.tabs, padding=0)
         tab_ble = ttk.Frame(self.tabs, padding=0)
         tab_atk = ttk.Frame(self.tabs, padding=8)
+        tab_set = ttk.Frame(self.tabs, padding=10)
         tab_log = ttk.Frame(self.tabs, padding=0)
         self.tabs.add(tab_over, text=" 概览 ")
         self.tabs.add(tab_scan, text=" Wi-Fi 扫描 ")
         self.tabs.add(tab_ble, text=" BLE 扫描 ")
         self.tabs.add(tab_atk, text=" 攻击 / 监听（需授权） ")
+        self.tabs.add(tab_set, text=" 设置 ")
         self.tabs.add(tab_log, text=" 终端 / 日志 ")
 
         self._build_overview(tab_over)
         self._build_scan(tab_scan)
         self._build_ble(tab_ble)
         self._build_attack(tab_atk)
+        self._build_settings(tab_set)
         self._build_log(tab_log)
 
     def _build_overview(self, tab):
@@ -829,6 +839,154 @@ class App:
         st.pack(side="left", padx=6)
         self._reg_tool("ble.spam", b, s, st, active=True)
 
+
+    # ---------------- 设置 ----------------
+    def _set_field(self, parent, row, label, key, kind, values=None):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=3, padx=(0, 8))
+        if kind == "bool":
+            var = tk.BooleanVar(value=False)
+            w = ttk.Checkbutton(parent, variable=var)
+        elif kind == "combo":
+            var = tk.StringVar()
+            w = ttk.Combobox(parent, textvariable=var, values=list(values), state="readonly", width=18)
+        elif kind == "pass":
+            var = tk.StringVar()
+            w = ttk.Entry(parent, textvariable=var, width=30, show="*")
+        else:
+            var = tk.StringVar()
+            w = ttk.Entry(parent, textvariable=var, width=30)
+        w.grid(row=row, column=1, sticky="w", pady=3)
+        self.set_vars[key] = var
+        return w
+
+    def _build_settings(self, tab):
+        c = self.C
+        tab.columnconfigure(0, weight=1, uniform="s")
+        tab.columnconfigure(1, weight=1, uniform="s")
+        tab.rowconfigure(0, weight=1)
+
+        ap = ttk.LabelFrame(tab, text=" 热点 AP（重启后生效） ", padding=10)
+        ap.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
+        self._set_field(ap, 0, "热点名称 ap_ssid（留空=自动 ChimeraC5-XXXX）", "ap_ssid", "entry")
+        self._set_field(ap, 1, "热点密码 ap_pass（8–63 位 ASCII）", "ap_pass", "pass")
+        self._set_field(ap, 2, "加密方式 ap_auth", "ap_auth", "combo", ("open", "wpa2", "wpa2_wpa3", "wpa3"))
+        self._set_field(ap, 3, "信道 ap_channel（1–13）", "ap_channel", "combo", tuple(str(i) for i in range(1, 14)))
+        self._set_field(ap, 4, "最大连接数 ap_max_conn（1–4）", "ap_max_conn", "combo", ("1", "2", "3", "4"))
+        self._set_field(ap, 5, "隐藏 SSID ap_hidden", "ap_hidden", "bool")
+
+        sc = ttk.LabelFrame(tab, text=" Wi-Fi 扫描 ", padding=10)
+        sc.grid(row=0, column=1, sticky="nsew", padx=4, pady=4)
+        self._set_field(sc, 0, "主动扫描（发 Probe Request） scan_active", "scan_active", "bool")
+        self._set_field(sc, 1, "报告隐藏 SSID  scan_show_hidden", "scan_show_hidden", "bool")
+        self._set_field(sc, 2, "每信道最短驻留 ms（20–500） scan_min_ms", "scan_min_ms", "entry")
+        self._set_field(sc, 3, "每信道最长驻留 ms（40–1000） scan_max_ms", "scan_max_ms", "entry")
+        self._set_field(sc, 4, "BLE 扫描时长 s（2–60） ble_scan_sec", "ble_scan_sec", "entry")
+        self._set_field(sc, 5, "WebUI 语言 ui_lang", "ui_lang", "combo", ("zh", "en", "ja"))
+        self._set_field(sc, 6, "WebUI 刷新间隔 ms（500–5000） ui_refresh_ms", "ui_refresh_ms", "entry")
+
+        bar = ttk.Frame(tab)
+        bar.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=(10, 2))
+        ttk.Button(bar, text="读取设置 (get)", command=self.settings_read).pack(side="left", padx=2)
+        ttk.Button(bar, text="应用设置 (set…)", style="Accent.TButton", command=self.settings_apply).pack(side="left", padx=2)
+        ttk.Button(bar, text="恢复默认 (reset)", command=self.settings_defaults).pack(side="left", padx=2)
+        ttk.Button(bar, text="重启设备 (reboot)", style="Danger.TButton", command=self.reboot_device).pack(side="left", padx=2)
+        ttk.Label(bar, text="连接后自动读取；热点项需重启后生效", style="Dim.TLabel").pack(side="left", padx=8)
+
+    def settings_read(self):
+        if self.device is None:
+            self.set_status("未连接设备")
+            return
+        self._set_buf = {}
+        self.send_cmd("get")
+        self.set_status("读取设置中…")
+
+    def _settings_fill(self, data):
+        v = self.set_vars
+        if "ap_ssid" in data: v["ap_ssid"].set(data["ap_ssid"])
+        if "ap_pass" in data: v["ap_pass"].set(data["ap_pass"])
+        if "ap_auth" in data: v["ap_auth"].set(data["ap_auth"])
+        if "ap_channel" in data: v["ap_channel"].set(data["ap_channel"])
+        if "ap_max_conn" in data: v["ap_max_conn"].set(data["ap_max_conn"])
+        if "ap_hidden" in data: v["ap_hidden"].set(data["ap_hidden"] == "1")
+        if "scan_active" in data: v["scan_active"].set(data["scan_active"] == "1")
+        if "scan_show_hidden" in data: v["scan_show_hidden"].set(data["scan_show_hidden"] == "1")
+        if "scan_min_ms" in data: v["scan_min_ms"].set(data["scan_min_ms"])
+        if "scan_max_ms" in data: v["scan_max_ms"].set(data["scan_max_ms"])
+        if "ble_scan_sec" in data: v["ble_scan_sec"].set(data["ble_scan_sec"])
+        if "ui_lang" in data: v["ui_lang"].set(data["ui_lang"])
+        if "ui_refresh_ms" in data: v["ui_refresh_ms"].set(data["ui_refresh_ms"])
+
+    def settings_apply(self):
+        if self.device is None:
+            self.set_status("未连接设备")
+            return
+        v = self.set_vars
+        try:
+            smin = int(v["scan_min_ms"].get())
+            smax = int(v["scan_max_ms"].get())
+            ble = int(v["ble_scan_sec"].get())
+            ref = int(v["ui_refresh_ms"].get())
+        except (ValueError, KeyError):
+            self.set_status("数值字段格式不对（scan_min_ms / scan_max_ms / ble_scan_sec / ui_refresh_ms）")
+            return
+        if not (20 <= smin <= 500 and 40 <= smax <= 1000 and smax >= smin):
+            self.set_status("扫描驻留时间非法：min 20–500，max 40–1000，且 max ≥ min")
+            return
+        if not (2 <= ble <= 60):
+            self.set_status("ble_scan_sec 需在 2–60")
+            return
+        if not (500 <= ref <= 5000):
+            self.set_status("ui_refresh_ms 需在 500–5000")
+            return
+        ssid = v["ap_ssid"].get().strip()
+        ap_pass = v["ap_pass"].get().strip()
+        cmds = ["set ap_ssid %s" % (ssid if ssid else "-")]
+        if ap_pass:
+            cmds.append("set ap_pass %s" % ap_pass)
+        cmds += [
+            "set ap_auth %s" % v["ap_auth"].get(),
+            "set ap_channel %s" % v["ap_channel"].get(),
+            "set ap_max_conn %s" % v["ap_max_conn"].get(),
+            "set ap_hidden %d" % (1 if v["ap_hidden"].get() else 0),
+            "set scan_active %d" % (1 if v["scan_active"].get() else 0),
+            "set scan_show_hidden %d" % (1 if v["scan_show_hidden"].get() else 0),
+            "set scan_min_ms %d" % smin,
+            "set scan_max_ms %d" % smax,
+            "set ble_scan_sec %d" % ble,
+            "set ui_lang %s" % v["ui_lang"].get(),
+            "set ui_refresh_ms %d" % ref,
+        ]
+        self._set_queue = list(cmds)
+        self.set_status("正在写入设置…")
+        self._settings_drain()
+
+    def _settings_drain(self):
+        if self.device is None:
+            self._set_queue = []
+            return
+        if not self._set_queue:
+            self.set_status("设置已写入（热点项需重启后生效）")
+            self.root.after(250, self.settings_read)
+            return
+        cmd = self._set_queue.pop(0)
+        self.send_cmd(cmd)
+        self.root.after(120, self._settings_drain)
+
+    def settings_defaults(self):
+        if self.device is None:
+            self.set_status("未连接设备")
+            return
+        self.send_cmd("reset")
+        self.root.after(400, self.settings_read)
+
+    def reboot_device(self):
+        if self.device is None:
+            self.set_status("未连接设备")
+            return
+        if not messagebox.askyesno("重启设备", "确定重启 ChimeraC5 吗？WebUI 热点与串口会短暂断开。"):
+            return
+        self.send_cmd("reboot")
+
     def _build_log(self, tab):
         c = self.C
         wrap = ttk.Frame(tab, padding=(8, 8, 8, 4))
@@ -911,8 +1069,11 @@ class App:
         self.conn_lbl.configure(text="已连接 %s" % dev, foreground=self.C["good"])
         self.log("已连接 %s" % dev, "ok")
         self._refresh_all_buttons()
+        self._set_buf = {}
+        self._set_queue = []
         try:
             self.device.send("tools")
+            self.device.send("get")
         except Exception:
             pass
         return True
@@ -1153,6 +1314,26 @@ class App:
         if text.startswith("EVT:"):
             self._on_event(text)
             return
+        m = re.match(r"^([a-z_]+)=(.*)$", text)
+        if m and m.group(1) in SETTING_KEYS:
+            self._set_buf[m.group(1)] = m.group(2)
+            return
+        if text == "get: ok":
+            data, self._set_buf = self._set_buf, {}
+            if data:
+                self._settings_fill(data)
+                self.set_status("设置已读取")
+            return
+        m = re.match(r"^set (\S+): ok$", text)
+        if m:
+            self.set_status("已写入 %s" % m.group(1))
+            return
+        if text.startswith("reset: ok"):
+            self.set_status("已恢复默认设置（热点项重启后生效）")
+            return
+        if text.startswith("rebooting..."):
+            self.set_status("设备重启中…等待重新枚举后可重新连接")
+            return
         if text.startswith("INFO:"):
             try:
                 self.device_info = json.loads(text[5:])
@@ -1184,7 +1365,10 @@ class App:
                     ui["st"].configure(text="运行中…", foreground=self.C["good"])
             return
         if text.startswith("refused:"):
-            self.set_status("被设备拒绝：未授权（主动工具需要勾选授权确认）")
+            if "属于主动" in text:
+                self.set_status("被设备拒绝：未授权（主动工具需要勾选授权确认）")
+            else:
+                self.set_status("设备拒绝：" + text[8:].strip())
             return
 
     def _on_event(self, text):

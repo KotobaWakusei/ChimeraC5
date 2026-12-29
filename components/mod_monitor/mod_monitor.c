@@ -50,6 +50,30 @@ static mod_detect_entry_t s_detect[MOD_DETECT_MAX];
 static int s_detect_count = 0;
 static volatile bool s_detect_new = false;
 
+/* PCAP 环形缓冲（heap 上按需分配：仅 wifi.monitor 模式） */
+static mod_monitor_pcap_frame_t *s_pcap = NULL;
+static int s_pcap_head = 0;
+static int s_pcap_count = 0;
+
+static void pcap_record(const uint8_t *p, uint16_t len)
+{
+    if (s_pcap == NULL || p == NULL || len == 0) {
+        return;
+    }
+    int64_t t = esp_timer_get_time();
+    mod_monitor_pcap_frame_t *f = &s_pcap[s_pcap_head];
+    f->ts_sec = (uint32_t)(t / 1000000LL);
+    f->ts_usec = (uint32_t)(t % 1000000LL);
+    f->orig_len = len;
+    uint16_t cap = (len > MOD_MONITOR_PCAP_SNAPLEN) ? (uint16_t)MOD_MONITOR_PCAP_SNAPLEN : len;
+    f->cap_len = cap;
+    memcpy(f->data, p, cap);
+    s_pcap_head = (s_pcap_head + 1) % MOD_MONITOR_PCAP_MAX;
+    if (s_pcap_count < MOD_MONITOR_PCAP_MAX) {
+        s_pcap_count++;
+    }
+}
+
 /* ---------------- promiscuous 回调（Wi-Fi 任务上下文，只做轻量解析） ---------------- */
 
 static void eapol_parse(const uint8_t *p, uint16_t len)
@@ -147,6 +171,11 @@ static void promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type)
         return;
     }
     s_total++;
+    if (s_mode == MOD_MON_MONITOR) {
+        portENTER_CRITICAL(&s_lock);
+        pcap_record(p, len);
+        portEXIT_CRITICAL(&s_lock);
+    }
 
     if (type == WIFI_PKT_MGMT) {
         s_mgmt++;
@@ -324,6 +353,19 @@ esp_err_t mod_monitor_start(mod_monitor_mode_t mode)
     s_handshake_done = 0;
     s_detect_count = 0;
     s_detect_new = false;
+    if (mode == MOD_MON_MONITOR) {
+        if (s_pcap == NULL) {
+            s_pcap = (mod_monitor_pcap_frame_t *)malloc(sizeof(mod_monitor_pcap_frame_t) * MOD_MONITOR_PCAP_MAX);
+            if (s_pcap == NULL) {
+                ESP_LOGW(TAG, "pcap buffer alloc failed (%u bytes), capture disabled",
+                         (unsigned)(sizeof(mod_monitor_pcap_frame_t) * MOD_MONITOR_PCAP_MAX));
+            }
+        }
+        portENTER_CRITICAL(&s_lock);
+        s_pcap_head = 0;
+        s_pcap_count = 0;
+        portEXIT_CRITICAL(&s_lock);
+    }
     s_cancel = false;
     s_done = false;
     s_mode = (uint8_t)mode;
@@ -402,6 +444,30 @@ void mod_eapol_get_status(mod_eapol_info_t *out)
     out->channel = s_target_ch;
     out->band = s_target_band;
     out->secs = s_target_secs;
+}
+
+int mod_monitor_pcap_count(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    int n = s_pcap_count;
+    portEXIT_CRITICAL(&s_lock);
+    return n;
+}
+
+bool mod_monitor_pcap_copy(int idx, mod_monitor_pcap_frame_t *out)
+{
+    if (out == NULL) {
+        return false;
+    }
+    bool ok = false;
+    portENTER_CRITICAL(&s_lock);
+    if (s_pcap != NULL && idx >= 0 && idx < s_pcap_count) {
+        int slot = (s_pcap_head - s_pcap_count + idx + MOD_MONITOR_PCAP_MAX * 2) % MOD_MONITOR_PCAP_MAX;
+        memcpy(out, &s_pcap[slot], sizeof(*out));
+        ok = true;
+    }
+    portEXIT_CRITICAL(&s_lock);
+    return ok;
 }
 
 int mod_detect_get_entries(mod_detect_entry_t *out, int max)

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.4.0">
+<link rel="stylesheet" href="/style.css?v=0.5.0">
 </head>
 <body>
 <header id="topbar">
@@ -194,6 +194,10 @@
           <span class="dim small" data-i18n="atk.ch.hint">信道（0=当前 AP）</span>
         </div>
         <div id="monitor-stats" class="mstats"></div>
+        <div class="row" style="margin-top:6px">
+          <a id="pcap-dl" class="btn sm" href="/api/pcap" download hidden data-i18n="atk.pcap.dl">下载 PCAP（Wireshark）</a>
+          <span id="pcap-info" class="dim small"></span>
+        </div>
       </div>
 
       <div class="atk-card">
@@ -309,12 +313,12 @@
       <table class="kv"><tbody id="tb-info"><tr><td class="empty" data-i18n="about.read_fail">加载中…</td></tr></tbody></table>
     </div>
     <p class="note">
-      <span data-i18n="about.api">API</span>：GET /api/sysinfo · GET /api/results · POST /api/scan · POST /api/scan/stop · GET /api/ble/results · POST /api/ble/scan · POST /api/ble/stop · GET/POST /api/settings · POST /api/settings/reset · GET /api/info · POST /api/reboot · GET /api/attack/status · POST /api/attack/start · POST /api/attack/stop · GET /portal · GET /download
+      <span data-i18n="about.api">API</span>：GET /api/sysinfo · GET /api/results · POST /api/scan · POST /api/scan/stop · GET /api/ble/results · POST /api/ble/scan · POST /api/ble/stop · GET/POST /api/settings · POST /api/settings/reset · GET /api/info · POST /api/reboot · GET /api/attack/status · POST /api/attack/start · POST /api/attack/stop · GET /api/pcap · GET /portal · GET /download
     </p>
     <p class="note"><a href="/download" data-i18n="about.download">下载桌面控制软件（Windows / Linux / macOS 串口 GUI）</a></p>
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.4.0"></script>
+<script src="/app.js?v=0.5.0"></script>
 </body>
 </html>
