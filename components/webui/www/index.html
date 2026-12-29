@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChimeraC5</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav id="nav">
+  <div class="brand">
+    <span class="logo">CHIMERA<span>C5</span></span>
+    <span class="tag">ESP32-C5 · Wi-Fi 2.4/5G + BLE · 仅限授权网络</span>
+  </div>
+  <div class="tabs">
+    <a href="#scan" data-tab="scan">扫描</a>
+    <a href="#ble" data-tab="ble">蓝牙</a>
+    <a href="#settings" data-tab="settings">设置</a>
+    <a href="#about" data-tab="about">关于</a>
+  </div>
+</nav>
+
+<main>
+  <!-- 扫描 -->
+  <section id="page-scan" class="page">
+    <div class="toolbar">
+      <button id="btn-scan" class="btn primary">扫描 Wi-Fi（2.4G + 5G）</button>
+      <span class="status" id="scan-status">就绪</span>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">2.4 GHz</div><div class="v" id="n24">–</div></div>
+      <div class="card"><div class="k">5 GHz</div><div class="v" id="n5">–</div></div>
+      <div class="card"><div class="k">合计</div><div class="v" id="nt">–</div></div>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>SSID</th><th>BSSID</th><th>信道</th><th>频段</th><th>信号</th><th>加密</th></tr></thead>
+        <tbody id="tb-wifi"><tr><td colspan="6" class="empty">暂无数据，点击“扫描 Wi-Fi”</td></tr></tbody>
+      </table>
+    </div>
+    <p class="note">设备只有一根射频：扫描切到 5 GHz 那几秒 WebUI 热点会短暂断开，页面会自动重连；扫完自动回到 2.4 GHz。</p>
+  </section>
+
+  <!-- 蓝牙 -->
+  <section id="page-ble" class="page" hidden>
+    <div class="toolbar">
+      <button id="btn-ble" class="btn primary">扫描 BLE 设备</button>
+      <span class="status" id="ble-status">就绪</span>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">发现设备</div><div class="v" id="nble">–</div></div>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>名称</th><th>MAC</th><th>地址类型</th><th>信号</th></tr></thead>
+        <tbody id="tb-ble"><tr><td colspan="4" class="empty">暂无数据，点击“扫描 BLE 设备”</td></tr></tbody>
+      </table>
+    </div>
+    <p class="note">被动扫描（只听广播，不发起连接）；时长在「设置」里调整，默认 8 秒。BLE 与 Wi-Fi 共用射频，请不要同时运行。</p>
+  </section>
+
+  <!-- 设置 -->
+  <section id="page-settings" class="page" hidden>
+    <form id="settings-form" class="form">
+      <label>AP 名称（SSID，留空 = 自动 ChimeraC5-XXXX）
+        <input name="ap_ssid" maxlength="31" placeholder="自动" autocomplete="off">
+      </label>
+      <label>AP 密码（8–63 个 ASCII 可见字符）
+        <input name="ap_pass" type="text" minlength="8" maxlength="63" required autocomplete="off">
+      </label>
+      <label>AP 信道（2.4 GHz）
+        <select name="ap_channel">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+          <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+          <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+          <option value="13">13</option>
+        </select>
+      </label>
+      <label>BLE 扫描时长（秒，2–60）
+        <input name="ble_scan_sec" type="number" min="2" max="60" required>
+      </label>
+      <div class="toolbar">
+        <button type="submit" class="btn primary">保存设置</button>
+        <button type="button" id="btn-defaults" class="btn">恢复默认值</button>
+        <span class="status" id="set-status"></span>
+      </div>
+      <p class="note">设置存入 NVS（掉电不丢），重启后生效：AP 名称 / 密码 / 信道、BLE 扫描时长。</p>
+    </form>
+  </section>
+
+  <!-- 关于 -->
+  <section id="page-about" class="page" hidden>
+    <div class="wrap">
+      <table><tbody id="tb-info"><tr><td class="empty">加载中…</td></tr></tbody></table>
+    </div>
+    <p class="note">
+      ChimeraC5 · M1 骨架 + 最小 WebUI（布局参考 Deauther Web Interface：扫描 / 蓝牙 / 设置 / 关于）。<br>
+      API：GET /api/results · POST /api/scan · GET /api/ble/results · POST /api/ble/scan · GET /api/settings · POST /api/settings · GET /api/info<br>
+      仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。
+    </p>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

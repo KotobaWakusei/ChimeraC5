@@ -18,11 +18,15 @@
 
 static volatile bool s_running = false;
 static volatile bool s_cancel = false;
+static volatile bool s_done = false;
 static TaskHandle_t s_task = NULL;
 
-static const char *authmode_str(wifi_auth_mode_t mode)
+static mod_scan_result_t s_results[MOD_SCAN_MAX_RESULTS];
+static int s_result_count = 0;
+
+const char *mod_scan_auth_name(int mode)
 {
-    switch (mode) {
+    switch ((wifi_auth_mode_t)mode) {
     case WIFI_AUTH_OPEN: return "open";
     case WIFI_AUTH_WEP: return "wep";
     case WIFI_AUTH_WPA_PSK: return "wpa";
@@ -35,6 +39,26 @@ static const char *authmode_str(wifi_auth_mode_t mode)
     case WIFI_AUTH_OWE: return "owe";
     default: return "unknown";
     }
+}
+
+bool mod_scan_is_running(void)
+{
+    return s_running;
+}
+
+bool mod_scan_is_done(void)
+{
+    return s_done;
+}
+
+int mod_scan_result_count(void)
+{
+    return s_result_count;
+}
+
+const mod_scan_result_t *mod_scan_results(void)
+{
+    return s_results;
 }
 
 /* 按 JSON 字符串规则输出 SSID：转义引号/反斜杠，控制字符转 \u00xx */
@@ -65,7 +89,19 @@ static void emit_ap(const wifi_ap_record_t *ap, radio_band_t band)
     printf("EVT:wifi.scan.ap:{\"band\":\"%s\",\"ch\":%u,\"bssid\":\"%s\",\"ssid\":",
            radio_core_band_name(band), (unsigned)ap->primary, bssid);
     print_json_str(ap->ssid);
-    printf(",\"rssi\":%d,\"auth\":\"%s\"}\n", (int)ap->rssi, authmode_str(ap->authmode));
+    printf(",\"rssi\":%d,\"auth\":\"%s\"}\n", (int)ap->rssi, mod_scan_auth_name((int)ap->authmode));
+
+    /* 同时缓存一份供 WebUI / 后续模块读取（边扫边写，WebUI 只在同时读到部分结果） */
+    if (s_result_count < MOD_SCAN_MAX_RESULTS) {
+        mod_scan_result_t *r = &s_results[s_result_count++];
+        r->band = (band == RADIO_BAND_5G) ? 1 : 0;
+        r->channel = ap->primary;
+        r->rssi = ap->rssi;
+        r->authmode = (uint8_t)ap->authmode;
+        memcpy(r->bssid, ap->bssid, 6);
+        memcpy(r->ssid, ap->ssid, sizeof(r->ssid));
+        r->ssid[sizeof(r->ssid) - 1] = '\0';
+    }
 }
 
 static void scan_band(radio_band_t band)
@@ -125,11 +161,18 @@ static void scan_task(void *arg)
 {
     (void)arg;
 
+    s_result_count = 0;
+    s_done = false;
+
     scan_band(RADIO_BAND_2G);
     if (!s_cancel) {
         scan_band(RADIO_BAND_5G);
     }
 
+    /* 扫描会切到 5G-only；结束后必须切回 2.4G，否则 SoftAP（WebUI）会掉线/无法工作 */
+    (void)radio_core_set_band(RADIO_BAND_2G);
+
+    s_done = true;
     printf("EVT:task.state:{\"tool\":\"wifi.scan\",\"state\":\"%s\"}\n",
            s_cancel ? "cancelled" : "done");
     s_running = false;

@@ -5,7 +5,9 @@
 
 #include "chimera_cmd.h"
 #include "chimera_tool.h"
+#include "mod_ble_scan.h"
 #include "mod_scan.h"
+#include "webui.h"
 
 void app_main(void)
 {
@@ -20,6 +22,13 @@ void app_main(void)
 
     /* 内置工具在此注册；M1 起改为由 Kconfig / board profile 决定编入哪些 */
     ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_scan));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_scan));
+
+    /* 最小 WebUI：SoftAP + HTTP 页面（失败不影响串口 CLI） */
+    esp_err_t web_err = webui_start();
+    if (web_err != ESP_OK) {
+        printf("WebUI start failed: %s (serial CLI still available)\n", esp_err_to_name(web_err));
+    }
 
     printf("\nChimeraC5 v0.1.0-skeleton (ESP32-C5)\n");
     printf("Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看命令。\n\n");

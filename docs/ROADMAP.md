@@ -19,7 +19,10 @@
 - [x] `radio_core`：`esp_wifi_set_band_mode()` 在 2.4G-only / 5G-only 间切换；`set_channel()` 校验并切信道
 - [ ] 信道调度器 + 射频占用锁
 - [x] `wifi.scan`：2.4G / 5G 两轮扫描（阻塞式），结果按 `EVT:wifi.scan.ap:...` 输出；支持 `stop` 取消
-- [x] 串口 CLI（`run wifi.scan` 等命令）
+- [x] `ble.scan`：NimBLE 被动扫描（BLE 5，时长可在设置里调，结果缓存 + `EVT:ble.scan.dev` 事件）
+- [x] 串口 CLI（`run wifi.scan` / `run ble.scan` 等命令）
+- [x] 最小 WebUI（参考 Deauther Web Interface 布局：扫描 / 蓝牙 / 设置 / 关于；`esp_http_server` + SoftAP）
+- [x] 设置持久化（NVS：AP 名称/密码/信道、BLE 扫描时长，重启生效）
 - [ ] 简易终端 TUI（对应 M5SHARK 的终端风格）
 
 **验收**：在窗边能同时列出 2.4G 与 5G 的 AP，含 band / channel / BSSID / SSID / RSSI。
@@ -45,7 +48,8 @@
 
 ## M4 多前端与双机
 
-- WebUI（AP 模式 + 静态页面 + 命令总线桥）
+- [x] WebUI 最小版（AP 模式 + 嵌入式静态页 + 扫描/蓝牙/设置/关于 4 个标签 + API；见 `docs/USAGE.md`）
+- [ ] WebUI 完整版：Deauther 式目标选择（SSID 列表）/攻击页，全量命令总线桥接（含主动工具 `--authorized` 授权闸门）
 - BLE GATT 命令协议（CMD/RSP/STATUS/DATA，仿 Biscuit）与手机 App
 - 双机 Link：UART / ESP-NOW，`manager` / `node` 角色与 `REQ/RSP/EVT` 帧
 - Flipper App（可选）
@@ -54,7 +58,8 @@
 
 ## M5 扩展与发布
 
-- 外设：NRF24×3、CC1101、PN532（NFC）、IR、BadUSB
+- 外设：NRF24×3、CC1101、PN532（NFC）、IR、BadUSB（USB HID 需 S2/S3/P4，C5 只能用 BLE HID）
+- 可选：`hid.ble` BLE HID 键盘模块（WebUI 配置文本 → NVS → 通过 BLE HID 发送，仅限授权设备）
 - 脚本运行时（Lua 或 JS 二选一）与 SD 原生 App
 - GitHub Actions 构建矩阵 + Web Flasher + `merged.bin`
 

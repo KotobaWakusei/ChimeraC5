@@ -50,3 +50,52 @@
 - ESP-IoT-Bridge Kconfig（USB 接口依赖）：<https://github.com/espressif/esp-iot-bridge/blob/master/components/iot_bridge/Kconfig>
 - wireless_nic 示例 README：<https://github.com/espressif/esp-iot-bridge/blob/master/examples/wireless_nic/README.md>
 - eppp_link 组件：<https://components.espressif.com/components/espressif/eppp_link>
+
+---
+
+## Q2：插上电脑能当键盘输入吗？能通过网页配置吗？
+
+**结论：USB 键盘（BadUSB / USB HID）不行；蓝牙（BLE）HID 键盘可行（ESP-IDF 有官方示例，支持 ESP32-C5），网页配置按键内容在架构上可做，但还没实现。**
+
+### USB 方向：不行
+
+- ESP32-C5 只有硬件固定功能的 **USB Serial/JTAG**，没有 USB OTG 控制器（`soc_caps.h` 只有 `SOC_USB_SERIAL_JTAG_SUPPORTED`，无 `SOC_USB_OTG_SUPPORTED`），无法枚举成 HID 设备（键盘/鼠标）。
+- 要「插 USB 线当键盘」必须换带 USB OTG 的芯片（ESP32-S2 / S3 / S31 / P4），用 TinyUSB 的 HID class（Bruce、Marauder 的 BadUSB 功能就是这么做的）。C5 上做不到。
+
+### 蓝牙方向：可行（BLE HID）
+
+- ESP32-C5 支持 BLE 5。ESP-IDF v5.5.4 自带 `esp_hid` 组件（含 `ble_hidd.c` / `nimble_hidd.c`，BLE HID Device）和示例 `examples/bluetooth/esp_hid_device`，其 README 的 Supported Targets 包含 **ESP32-C5**；做的是 BLE HID over GATT 键盘，**需要电脑/手机蓝牙配对**，不是插线。
+- 网页配置：可以在 WebUI 设置页里存要发送的按键/文本（NVS 或 storage 分区，见 Q3），再由一个 `hid.ble` 工具通过 BLE HID Report 发出去。相当于 Bruce 的「BadUSB 文本」换成 BLE 通道。
+- 现状：**未实现**，已列入可选扩展（见 `ROADMAP.md` M5 的可选 `hid.ble` 模块）。注意 BLE HID 键盘属于双用途功能，同样只能用于你自己或已获书面授权的设备。
+
+参考（信息截至 2026-12-29）：
+
+- `esp_hid_device` 示例（Supported Targets 含 ESP32-C5）：<https://github.com/espressif/esp-idf/blob/v5.5.4/examples/bluetooth/esp_hid_device/README.md>
+- `esp_hid` 组件源码：<https://github.com/espressif/esp-idf/tree/v5.5.4/components/esp_hid>
+- ESP32-C5 USB Serial/JTAG 指南（固定功能，不能当其他 USB 设备）：<https://documentation.espressif.com/projects/esp-idf/en/v5.4.3/esp32c5/api-guides/usb-serial-jtag-console.html>
+
+---
+
+## Q3：能持久化存储吗？
+
+**结论：能。内部 Flash 有 NVS + 数据分区，XIAO ESP32-C5 还带 microSD 卡槽；本固件已经把 WebUI 设置存进 NVS（掉电不丢），重启生效。**
+
+### 可用介质
+
+| 介质 | 说明 |
+|---|---|
+| **NVS**（内部 Flash `nvs` 分区 16KB） | 键值对，适合存设置、白名单、计数器。WebUI 的 AP 名称/密码/信道、BLE 扫描时长已存入 NVS 命名空间 `chimera`（`components/chimera_settings`）。 |
+| **数据分区**（内部 Flash `storage` 分区 1.9MB，SPIFFS/LittleFS/FAT 均可） | 已在 `partitions.csv` 里预留，M2 做流式存储（PCAP / WiGLE CSV / 抓包日志）时挂载。 |
+| **microSD 卡**（XIAO ESP32-C5 板载 SPI 卡槽） | 适合大文件（抓包、字典、日志）；M2 实现。 |
+
+### 当前实现状态
+
+- ✅ `nvs_flash_init()` 已在启动时调用（`main/chimera_main.c`）。
+- ✅ WebUI 设置页 → `POST /api/settings` → `chimera_settings_save()` → NVS，重启后 `webui_start()` 读取 NVS 应用 AP 名称/密码/信道。
+- ⚠️ `wifi` 驱动配置故意用 `WIFI_STORAGE_RAM`（不写 flash，减少擦写）；扫描结果目前只放 RAM 缓存（Wi-Fi 128 条 / BLE 64 条）并实时打印事件，重启清空。大容量持久化留给 M2 流式存储。
+
+参考：
+
+- ESP-IDF NVS 文档：<https://docs.espressif.com/projects/esp-idf/en/v5.5.4/esp32c5/api-reference/storage/nvs_flash.html>
+- 工程分区表：`partitions.csv`（nvs 0x9000/0x4000、storage 0x610000/0x1F0000）
+- 板级 Profile：`boards/xiao_esp32c5.json`（microSD SPI）

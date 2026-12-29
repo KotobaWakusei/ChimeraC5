@@ -2,15 +2,17 @@
 
 > 面向 ESP32-C5 的模块化无线安全研究固件 —— 把 ESP32 Marauder、GhostESP、nRFBox PRO、Biscuit、Bruce、Warwalker 的长处整合进**同一套架构**。
 >
-> **当前状态：M0 骨架 + M1 核心（2026-12-29）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换）、`wifi.scan`（2.4G / 5G 分两轮扫描，输出 `EVT:wifi.scan.ap` 事件）。5 个源文件已用 ESP-IDF v5.5.4（esp32c5 工具链）交叉编译通过。
+> **当前状态：M0 骨架 + M1 核心 + 最小 WebUI + BLE 扫描（2026-12-29）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换）、`wifi.scan`（2.4G / 5G 分两轮扫描，输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、Deauther 风格 WebUI（扫描 / 蓝牙 / 设置 / 关于 四个标签，`esp_http_server` + SoftAP）以及 NVS 持久化设置（AP 名称/密码/信道、BLE 扫描时长）。
 
 ## 设计一句话
 
 不拼源码，拼设计：**ESP-IDF 原生底座**（学 GhostESP）+ **可裁剪 Tool 插件**（学 Bruce / Marauder）+ **统一命令总线与多前端**（学 GhostESP / Biscuit）+ **离线手持与检测优先**（学 nRFBox PRO）+ **流式低内存 Wardrive / Fox Hunt**（学 Warwalker）。
 
 - 架构设计：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- 使用说明：[`docs/USAGE.md`](docs/USAGE.md)（编译烧录、WebUI、串口 CLI、API）
 - 里程碑计划：[`docs/ROADMAP.md`](docs/ROADMAP.md)
-- 常见问题：[`docs/FAQ.md`](docs/FAQ.md)（含"能否当 USB 无线网卡"）
+- 接手/交接说明：[`docs/HANDOFF.md`](docs/HANDOFF.md)（本地 AI Agent 从这里开始）
+- 常见问题：[`docs/FAQ.md`](docs/FAQ.md)（USB 网卡 / USB 键盘 / 持久化存储）
 - 示例板级配置：[`boards/xiao_esp32c5.json`](boards/xiao_esp32c5.json)
 
 ## 目录结构
@@ -24,8 +26,9 @@ chimera-c5/
 │   └── xiao_esp32c5.json          # 板级 Profile 示例（Seeed XIAO ESP32-C5）
 ├── docs/
 │   ├── ARCHITECTURE.md            # 架构设计（含上游项目优点对照）
+│   ├── USAGE.md                   # 使用说明（WebUI / 串口 CLI / API）
 │   ├── ROADMAP.md                 # M0–M5 路线图
-│   └── FAQ.md                     # 常见问题（USB 网卡可行性等）
+│   └── FAQ.md                     # 常见问题（USB 网卡 / 键盘 / 持久化）
 ├── components/
 │   ├── chimera_core/              # 命令总线 + Tool 注册表（核心）
 │   │   ├── cmd_bus.c
@@ -33,10 +36,13 @@ chimera-c5/
 │   │   └── include/
 │   │       ├── chimera_cmd.h
 │   │       └── chimera_tool.h
-│   ├── radio_core/                # 双频射频核心（esp_wifi 初始化 + band 切换）
-│   └── mod_scan/                  # wifi.scan 双频扫描（2.4G / 5G 两轮）
+│   ├── chimera_settings/          # NVS 持久化设置（AP 配置 / BLE 扫描时长）
+│   ├── radio_core/                # 双频射频核心（esp_wifi 初始化 + band 切换 + SoftAP）
+│   ├── mod_scan/                  # wifi.scan 双频扫描（2.4G / 5G 两轮 + 结果缓存）
+│   ├── mod_ble_scan/              # ble.scan BLE 被动扫描（NimBLE）
+│   └── webui/                     # Deauther 风格 WebUI（SoftAP + esp_http_server + 内嵌页面）
 └── main/
-    └── chimera_main.c             # 入口：初始化 NVS → 注册工具 → 串口命令循环
+    └── chimera_main.c             # 入口：初始化 NVS → 注册工具 → 启动 WebUI → 串口命令循环
 ```
 
 ## 快速开始（Linux / macOS）
@@ -57,13 +63,16 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-启动后串口应出现 `ChimeraC5 command bus ready.`，可输入：
+启动后串口（USB Serial/JTAG，115200）应出现 `ChimeraC5 command bus ready.`，可输入：
 
 ```
 help
 tools
 run wifi.scan
+run ble.scan
 ```
+
+同时设备会开一个 WebUI 热点 `ChimeraC5-XXXX`（默认密码 `chimera1234`），手机/电脑连上后打开 `http://192.168.4.1/` 即可在网页里扫描 Wi-Fi（2.4G+5G）和 BLE 设备、修改并持久化设置。完整说明见 [`docs/USAGE.md`](docs/USAGE.md)。
 
 `run wifi.scan` 会依次扫描 2.4G 与 5G（各 1~3 秒），输出形如：
 

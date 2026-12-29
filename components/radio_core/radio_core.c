@@ -1,5 +1,8 @@
 #include "radio_core.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "esp_err.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -11,6 +14,7 @@ static const char *TAG = "radio_core";
 static bool s_ready = false;
 static radio_band_t s_band = RADIO_BAND_2G;
 static uint8_t s_channel = 1;
+static esp_netif_t *s_ap_netif = NULL;
 
 bool radio_core_channel_valid(radio_band_t band, uint8_t channel)
 {
@@ -85,6 +89,62 @@ esp_err_t radio_core_init(void)
 bool radio_core_is_ready(void)
 {
     return s_ready;
+}
+
+esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t channel)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (ssid == NULL || password == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!radio_core_channel_valid(RADIO_BAND_2G, channel)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (s_ap_netif == NULL) {
+        s_ap_netif = esp_netif_create_default_wifi_ap();
+        if (s_ap_netif == NULL) {
+            ESP_LOGE(TAG, "esp_netif_create_default_wifi_ap failed");
+            return ESP_FAIL;
+        }
+    }
+
+    wifi_config_t ap_cfg = {0};
+    snprintf((char *)ap_cfg.ap.ssid, sizeof(ap_cfg.ap.ssid), "%s", ssid);
+    ap_cfg.ap.ssid_len = (uint8_t)strlen((char *)ap_cfg.ap.ssid);
+    snprintf((char *)ap_cfg.ap.password, sizeof(ap_cfg.ap.password), "%s", password);
+    ap_cfg.ap.channel = channel;
+    ap_cfg.ap.max_connection = 2;
+    ap_cfg.ap.authmode = (strlen(password) >= 8) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    ap_cfg.ap.pmf_cfg.required = false;
+
+    esp_err_t err = esp_wifi_set_mode(WIFI_MODE_APSTA);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = esp_wifi_set_config(WIFI_IF_AP, &ap_cfg);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    /* SoftAP 工作在 2.4G：扫描工具切到 5G 前会先扫 2.4G，扫完也必须切回 2.4G（见 mod_scan.c） */
+    if (s_band != RADIO_BAND_2G) {
+        err = radio_core_set_band(RADIO_BAND_2G);
+        if (err != ESP_OK) {
+            return err;
+        }
+    }
+
+    err = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    s_channel = channel;
+    return ESP_OK;
 }
 
 esp_err_t radio_core_set_band(radio_band_t band)

@@ -24,6 +24,13 @@ typedef enum {
 esp_err_t radio_core_init(void);
 bool radio_core_is_ready(void);
 
+/*
+ * 启动 SoftAP（与 STA 共存，WIFI_MODE_APSTA），用于 WebUI 等本地访问。
+ *  - channel 必须为 2.4G 信道（1-14）；若当前在 5G 波段会先切回 2.4G
+ *  - password 长度 >= 8 时用 WPA2-PSK，否则开放网络
+ */
+esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t channel);
+
 esp_err_t radio_core_set_band(radio_band_t band);
 esp_err_t radio_core_set_channel(uint8_t channel);
 
