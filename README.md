@@ -2,7 +2,7 @@
 
 > 面向 ESP32-C5 的模块化无线安全研究固件 —— 把 ESP32 Marauder、GhostESP、nRFBox PRO、Biscuit、Bruce、Warwalker 的长处整合进**同一套架构**。
 >
-> **当前状态：M0 骨架 + M1 核心 + 最小 WebUI + BLE 扫描（2026-12-29）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换）、`wifi.scan`（2.4G / 5G 分两轮扫描，输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、Deauther 风格 WebUI（扫描 / 蓝牙 / 设置 / 关于 四个标签，`esp_http_server` + SoftAP）以及 NVS 持久化设置（AP 名称/密码/信道、BLE 扫描时长）。
+> **当前状态：M0 骨架 + M1 核心 + 最小 WebUI + BLE 扫描 + WPA3 支持（2026-12-29）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换；SoftAP 支持 WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF）、`wifi.scan`（2.4G / 5G 分两轮扫描，识别 WPA3 / OWE / WPA3-Enterprise 并输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、Deauther 风格 WebUI（扫描 / 蓝牙 / 设置 / 关于 四个标签，`esp_http_server` + SoftAP）以及 NVS 持久化设置（AP 名称/密码/加密方式/信道、BLE 扫描时长）。
 
 ## 设计一句话
 

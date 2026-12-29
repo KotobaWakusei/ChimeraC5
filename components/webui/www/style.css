@@ -94,6 +94,9 @@ tbody tr:hover { background: #202020; }
 .band { padding: 1px 7px; border-radius: 3px; font-size: 11px; }
 .band.b24 { background: #12324a; color: #7dd3fc; }
 .band.b5 { background: #3b1e4d; color: #d8b4fe; }
+.auth { padding: 1px 7px; border-radius: 3px; font-size: 11px; }
+.auth.wpa3 { background: #123d2a; color: #56d364; }
+.auth.owe { background: #3a3212; color: #e3b341; }
 .r0 { color: var(--ok); }
 .r1 { color: var(--warn); }
 .r2 { color: #f85149; }

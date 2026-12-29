@@ -9,10 +9,10 @@
 | 模块 | 状态 | 说明 |
 |---|---|---|
 | `chimera_core` 命令总线 + Tool 注册表 | ✅ | `help / tools / run / stop / status`，主动工具 `--authorized` 闸门 |
-| `radio_core` | ✅ | `esp_wifi` 初始化（STA，RAM 存储），2.4G/5G 双频 band 切换，新增 `radio_core_start_ap()`（APSTA，WebUI 热点） |
-| `mod_scan`（`wifi.scan`） | ✅ | 2.4G / 5G 两轮阻塞扫描，事件 `EVT:wifi.scan.band/ap/error`、`EVT:task.state`；结果缓存 128 条供 WebUI 读；扫完自动切回 2.4G |
+| `radio_core` | ✅ | `esp_wifi` 初始化（STA，RAM 存储），2.4G/5G 双频 band 切换；`radio_core_start_ap()`（APSTA，WebUI 热点，支持 WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF） |
+| `mod_scan`（`wifi.scan`） | ✅ | 2.4G / 5G 两轮阻塞扫描，事件 `EVT:wifi.scan.band/ap/error`、`EVT:task.state`；识别 WPA3 / OWE / WPA3-Enterprise 并附 `wpa3`/`owe` 字段；结果缓存 128 条供 WebUI 读；扫完自动切回 2.4G |
 | `mod_ble_scan`（`ble.scan`） | ✅ | NimBLE 被动扫描（`esp_hid` 同款 NimBLE host），时长取设置（默认 8s），结果缓存 64 条，事件 `EVT:ble.scan.dev` |
-| `chimera_settings` | ✅ | NVS 命名空间 `chimera`：`ap_ssid / ap_pass / ap_channel / ble_scan_sec`，重启生效 |
+| `chimera_settings` | ✅ | NVS 命名空间 `chimera`：`ap_ssid / ap_pass / ap_auth / ap_channel / ble_scan_sec`，重启生效 |
 | `webui` | ✅ 最小版 | Deauther Web Interface 风格布局：顶部 4 标签（扫描 / 蓝牙 / 设置 / 关于），内嵌 `index.html + style.css + app.js`，`esp_http_server` @ SoftAP `192.168.4.1` |
 | 串口控制台 | ✅ | `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`（Type-C 直连即日志+CLI，115200） |
 | `sdkconfig.defaults` | ✅ | 已开启 `CONFIG_BT_ENABLED=y` / `CONFIG_BT_NIMBLE_ENABLED=y` / `CONFIG_BT_NIMBLE_ROLE_OBSERVER=y` |

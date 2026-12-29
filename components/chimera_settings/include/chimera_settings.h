@@ -14,9 +14,10 @@ extern "C" {
  */
 typedef struct {
     char     ap_ssid[33];   /* 空字符串 = 自动使用 "ChimeraC5-<MAC 后两字节>" */
-    char     ap_pass[65];   /* 8-63 字符，WPA2-PSK */
+    char     ap_pass[65];   /* 8-63 字符，WPA2 / WPA2+WPA3 / WPA3-PSK */
     uint8_t  ap_channel;    /* 1-13 */
     uint16_t ble_scan_sec;  /* BLE 被动扫描时长（秒），2-60 */
+    char     ap_auth[16];   /* open / wpa2 / wpa2_wpa3 / wpa3 */
 } chimera_settings_t;
 
 void chimera_settings_defaults(chimera_settings_t *s);

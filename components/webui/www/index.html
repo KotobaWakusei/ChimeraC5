@@ -68,6 +68,14 @@
       <label>AP 密码（8–63 个 ASCII 可见字符）
         <input name="ap_pass" type="text" minlength="8" maxlength="63" required autocomplete="off">
       </label>
+      <label>AP 加密方式
+        <select name="ap_auth">
+          <option value="wpa2_wpa3">WPA2/WPA3 过渡模式（推荐，PMF 可选）</option>
+          <option value="wpa3">WPA3-Personal / SAE（强制 PMF）</option>
+          <option value="wpa2">仅 WPA2-PSK</option>
+          <option value="open">开放网络（无密码）</option>
+        </select>
+      </label>
       <label>AP 信道（2.4 GHz）
         <select name="ap_channel">
           <option value="1">1</option><option value="2">2</option><option value="3">3</option>
@@ -85,7 +93,7 @@
         <button type="button" id="btn-defaults" class="btn">恢复默认值</button>
         <span class="status" id="set-status"></span>
       </div>
-      <p class="note">设置存入 NVS（掉电不丢），重启后生效：AP 名称 / 密码 / 信道、BLE 扫描时长。</p>
+      <p class="note">设置存入 NVS（掉电不丢），重启后生效：AP 名称 / 密码 / 加密方式（含 WPA3）/ 信道、BLE 扫描时长。</p>
     </form>
   </section>
 

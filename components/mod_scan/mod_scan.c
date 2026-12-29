@@ -32,13 +32,43 @@ const char *mod_scan_auth_name(int mode)
     case WIFI_AUTH_WPA_PSK: return "wpa";
     case WIFI_AUTH_WPA2_PSK: return "wpa2";
     case WIFI_AUTH_WPA_WPA2_PSK: return "wpa/wpa2";
+    case WIFI_AUTH_ENTERPRISE:
     case WIFI_AUTH_WPA2_ENTERPRISE: return "wpa2-ent";
     case WIFI_AUTH_WPA3_PSK: return "wpa3";
     case WIFI_AUTH_WPA2_WPA3_PSK: return "wpa2/wpa3";
     case WIFI_AUTH_WAPI_PSK: return "wapi";
     case WIFI_AUTH_OWE: return "owe";
+    case WIFI_AUTH_WPA3_ENT_192: return "wpa3-ent-192";
+    case WIFI_AUTH_WPA3_EXT_PSK: return "wpa3";
+    case WIFI_AUTH_WPA3_EXT_PSK_MIXED_MODE: return "wpa2/wpa3";
+    case WIFI_AUTH_DPP: return "dpp";
+    case WIFI_AUTH_WPA3_ENTERPRISE: return "wpa3-ent";
+    case WIFI_AUTH_WPA2_WPA3_ENTERPRISE: return "wpa2/wpa3-ent";
+    case WIFI_AUTH_WPA_ENTERPRISE: return "wpa-ent";
     default: return "unknown";
     }
+}
+
+bool mod_scan_auth_is_wpa3(int mode)
+{
+    switch ((wifi_auth_mode_t)mode) {
+    case WIFI_AUTH_WPA3_PSK:
+    case WIFI_AUTH_WPA2_WPA3_PSK:
+    case WIFI_AUTH_WPA3_ENT_192:
+    case WIFI_AUTH_WPA3_EXT_PSK:
+    case WIFI_AUTH_WPA3_EXT_PSK_MIXED_MODE:
+    case WIFI_AUTH_DPP:
+    case WIFI_AUTH_WPA3_ENTERPRISE:
+    case WIFI_AUTH_WPA2_WPA3_ENTERPRISE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool mod_scan_auth_is_owe(int mode)
+{
+    return (wifi_auth_mode_t)mode == WIFI_AUTH_OWE;
 }
 
 bool mod_scan_is_running(void)
@@ -89,7 +119,10 @@ static void emit_ap(const wifi_ap_record_t *ap, radio_band_t band)
     printf("EVT:wifi.scan.ap:{\"band\":\"%s\",\"ch\":%u,\"bssid\":\"%s\",\"ssid\":",
            radio_core_band_name(band), (unsigned)ap->primary, bssid);
     print_json_str(ap->ssid);
-    printf(",\"rssi\":%d,\"auth\":\"%s\"}\n", (int)ap->rssi, mod_scan_auth_name((int)ap->authmode));
+    printf(",\"rssi\":%d,\"auth\":\"%s\",\"wpa3\":%s,\"owe\":%s}\n",
+           (int)ap->rssi, mod_scan_auth_name((int)ap->authmode),
+           mod_scan_auth_is_wpa3((int)ap->authmode) ? "true" : "false",
+           mod_scan_auth_is_owe((int)ap->authmode) ? "true" : "false");
 
     /* 同时缓存一份供 WebUI / 后续模块读取（边扫边写，WebUI 只在同时读到部分结果） */
     if (s_result_count < MOD_SCAN_MAX_RESULTS) {

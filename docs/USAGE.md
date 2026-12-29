@@ -44,7 +44,7 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 ```
 
 - `ChimeraC5-XXXX`：`XXXX` 是 STA MAC 的后两字节；如果之前在 WebUI 设置过 AP 名称就用你设置的。
-- 默认 AP 密码 `chimera1234`（WPA2-PSK）、信道 6。
+- 默认 AP 密码 `chimera1234`、**WPA2/WPA3 过渡模式（SAE，PMF 可选）**、信道 6；可在设置页切换为仅 WPA3-Personal（强制 PMF）或仅 WPA2。
 
 ---
 
@@ -86,7 +86,8 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 | 字段 | 说明 | 校验 |
 |---|---|---|
 | AP 名称 | WebUI 热点 SSID，留空 = 自动 `ChimeraC5-XXXX` | ≤31 个 ASCII 可见字符 |
-| AP 密码 | WPA2-PSK 密码 | 8–63 个 ASCII 可见字符 |
+| AP 密码 | WPA2 / WPA2+WPA3 / WPA3-PSK 密码 | 8–63 个 ASCII 可见字符 |
+| AP 加密方式 | `wpa2_wpa3`（过渡，默认）/ `wpa3`（SAE，强制 PMF）/ `wpa2` / `open` | 四种预设值 |
 | AP 信道 | 2.4G 信道 | 1–13 |
 | BLE 扫描时长 | 每次 `ble.scan` 的时长 | 2–60 秒 |
 
@@ -96,7 +97,7 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 ```bash
 curl http://192.168.4.1/api/settings
 curl -X POST http://192.168.4.1/api/settings \
-  -d 'ap_ssid=MyC5&ap_pass=mypassword123&ap_channel=11&ble_scan_sec=10'
+  -d 'ap_ssid=MyC5&ap_pass=mypassword123&ap_auth=wpa3&ap_channel=11&ble_scan_sec=10'
 ```
 
 ### 3.4 关于
@@ -135,9 +136,9 @@ stop ble.scan
 
 ```
 EVT:wifi.scan.band:{"band":"2.4g","count":12}
-EVT:wifi.scan.ap:{"band":"2.4g","ch":6,"bssid":"aa:bb:cc:dd:ee:ff","ssid":"lab-ap","rssi":-58,"auth":"wpa2"}
+EVT:wifi.scan.ap:{"band":"2.4g","ch":6,"bssid":"aa:bb:cc:dd:ee:ff","ssid":"lab-ap","rssi":-58,"auth":"wpa2","wpa3":false,"owe":false}
 EVT:wifi.scan.band:{"band":"5g","count":7}
-EVT:wifi.scan.ap:{"band":"5g","ch":36,"bssid":"11:22:33:44:55:66","ssid":"lab-ap-5g","rssi":-63,"auth":"wpa3"}
+EVT:wifi.scan.ap:{"band":"5g","ch":36,"bssid":"11:22:33:44:55:66","ssid":"lab-ap-5g","rssi":-63,"auth":"wpa3","wpa3":true,"owe":false}
 EVT:task.state:{"tool":"wifi.scan","state":"done"}
 
 EVT:ble.scan.dev:{"addr":"aa:bb:cc:dd:ee:ff","rssi":-52,"name":"MyBand"}
@@ -153,7 +154,7 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 
 | 类型 | 位置 | 现状 |
 |---|---|---|
-| WebUI 设置（AP 名称/密码/信道、BLE 扫描时长） | NVS 命名空间 `chimera` | ✅ 已实现（设置页） |
+| WebUI 设置（AP 名称/密码/加密方式/信道、BLE 扫描时长） | NVS 命名空间 `chimera` | ✅ 已实现（设置页） |
 | Wi-Fi 驱动配置 | `WIFI_STORAGE_RAM` | 目前存内存（重启丢失），后续按需改 |
 | 扫描结果缓存 | RAM（Wi-Fi 128 条 / BLE 64 条） | 重启清空，M2 接流式存储写 SD/Flash |
 | 大文件（PCAP / WiGLE CSV / 字典） | `storage` SPIFFS 分区 1.9MB 或 XIAO 板载 microSD | M2 实现 |

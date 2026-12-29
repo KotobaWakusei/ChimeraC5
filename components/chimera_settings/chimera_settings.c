@@ -11,6 +11,7 @@
 #define KEY_AP_PASS       "ap_pass"
 #define KEY_AP_CHANNEL    "ap_ch"
 #define KEY_BLE_SCAN_SEC  "ble_sec"
+#define KEY_AP_AUTH       "ap_auth"
 
 static const char *TAG = "settings";
 
@@ -28,12 +29,14 @@ void chimera_settings_defaults(chimera_settings_t *s)
     snprintf(s->ap_pass, sizeof(s->ap_pass), "chimera1234");
     s->ap_channel = 6;
     s->ble_scan_sec = 8;
+    snprintf(s->ap_auth, sizeof(s->ap_auth), "wpa2_wpa3");
 }
 
 static void sanitize(chimera_settings_t *s)
 {
     s->ap_ssid[sizeof(s->ap_ssid) - 1] = '\0';
     s->ap_pass[sizeof(s->ap_pass) - 1] = '\0';
+    s->ap_auth[sizeof(s->ap_auth) - 1] = '\0';
     if (strlen(s->ap_pass) < 8 || strlen(s->ap_pass) > 63) {
         snprintf(s->ap_pass, sizeof(s->ap_pass), "chimera1234");
     }
@@ -42,6 +45,12 @@ static void sanitize(chimera_settings_t *s)
     }
     if (s->ble_scan_sec < 2 || s->ble_scan_sec > 60) {
         s->ble_scan_sec = 8;
+    }
+    if (strcmp(s->ap_auth, "open") != 0 &&
+        strcmp(s->ap_auth, "wpa2") != 0 &&
+        strcmp(s->ap_auth, "wpa2_wpa3") != 0 &&
+        strcmp(s->ap_auth, "wpa3") != 0) {
+        snprintf(s->ap_auth, sizeof(s->ap_auth), "wpa2_wpa3");
     }
 }
 
@@ -66,11 +75,15 @@ esp_err_t chimera_settings_load(chimera_settings_t *s)
     }
     (void)nvs_get_u8(h, KEY_AP_CHANNEL, &s->ap_channel);
     (void)nvs_get_u16(h, KEY_BLE_SCAN_SEC, &s->ble_scan_sec);
+    len = sizeof(s->ap_auth);
+    if (nvs_get_str(h, KEY_AP_AUTH, buf, &len) == ESP_OK) {
+        copy_str(s->ap_auth, sizeof(s->ap_auth), buf);
+    }
 
     nvs_close(h);
     sanitize(s);
-    ESP_LOGI(TAG, "loaded settings: ap_channel=%u ble_scan_sec=%u",
-             (unsigned)s->ap_channel, (unsigned)s->ble_scan_sec);
+    ESP_LOGI(TAG, "loaded settings: ap_channel=%u ble_scan_sec=%u ap_auth=%s",
+             (unsigned)s->ap_channel, (unsigned)s->ble_scan_sec, s->ap_auth);
     return ESP_OK;
 }
 
@@ -91,6 +104,9 @@ esp_err_t chimera_settings_save(const chimera_settings_t *s)
     }
     if (err == ESP_OK) {
         err = nvs_set_u16(h, KEY_BLE_SCAN_SEC, s->ble_scan_sec);
+    }
+    if (err == ESP_OK) {
+        err = nvs_set_str(h, KEY_AP_AUTH, s->ap_auth);
     }
     if (err == ESP_OK) {
         err = nvs_commit(h);

@@ -30,6 +30,37 @@ const char *radio_core_band_name(radio_band_t band)
     return (band == RADIO_BAND_5G) ? "5g" : "2.4g";
 }
 
+const char *radio_core_ap_auth_name(radio_ap_auth_t auth)
+{
+    switch (auth) {
+    case RADIO_AP_AUTH_OPEN:           return "open";
+    case RADIO_AP_AUTH_WPA2_PSK:       return "wpa2";
+    case RADIO_AP_AUTH_WPA2_WPA3_PSK:  return "wpa2_wpa3";
+    case RADIO_AP_AUTH_WPA3_PSK:       return "wpa3";
+    default:                           return "wpa2";
+    }
+}
+
+bool radio_core_ap_auth_from_name(const char *name, radio_ap_auth_t *out)
+{
+    if (name == NULL || out == NULL) {
+        return false;
+    }
+    if (strcmp(name, "open") == 0) {
+        *out = RADIO_AP_AUTH_OPEN;
+    } else if (strcmp(name, "wpa2") == 0) {
+        *out = RADIO_AP_AUTH_WPA2_PSK;
+    } else if (strcmp(name, "wpa2_wpa3") == 0 || strcmp(name, "wpa2-wpa3") == 0 ||
+               strcmp(name, "wpa2/wpa3") == 0 || strcmp(name, "transition") == 0) {
+        *out = RADIO_AP_AUTH_WPA2_WPA3_PSK;
+    } else if (strcmp(name, "wpa3") == 0 || strcmp(name, "sae") == 0) {
+        *out = RADIO_AP_AUTH_WPA3_PSK;
+    } else {
+        return false;
+    }
+    return true;
+}
+
 esp_err_t radio_core_init(void)
 {
     if (s_ready) {
@@ -91,7 +122,8 @@ bool radio_core_is_ready(void)
     return s_ready;
 }
 
-esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t channel)
+esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t channel,
+                              radio_ap_auth_t auth)
 {
     if (!s_ready) {
         return ESP_ERR_INVALID_STATE;
@@ -100,6 +132,25 @@ esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t ch
         return ESP_ERR_INVALID_ARG;
     }
     if (!radio_core_channel_valid(RADIO_BAND_2G, channel)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    size_t pass_len = strlen(password);
+    wifi_auth_mode_t ap_auth = WIFI_AUTH_OPEN;
+    switch (auth) {
+    case RADIO_AP_AUTH_OPEN:
+        ap_auth = WIFI_AUTH_OPEN;
+        break;
+    case RADIO_AP_AUTH_WPA2_PSK:
+        ap_auth = (pass_len >= 8 && pass_len <= 63) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+        break;
+    case RADIO_AP_AUTH_WPA2_WPA3_PSK:
+        ap_auth = (pass_len >= 8 && pass_len <= 63) ? WIFI_AUTH_WPA2_WPA3_PSK : WIFI_AUTH_OPEN;
+        break;
+    case RADIO_AP_AUTH_WPA3_PSK:
+        ap_auth = (pass_len >= 8 && pass_len <= 63) ? WIFI_AUTH_WPA3_PSK : WIFI_AUTH_OPEN;
+        break;
+    default:
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -117,8 +168,14 @@ esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t ch
     snprintf((char *)ap_cfg.ap.password, sizeof(ap_cfg.ap.password), "%s", password);
     ap_cfg.ap.channel = channel;
     ap_cfg.ap.max_connection = 2;
-    ap_cfg.ap.authmode = (strlen(password) >= 8) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
-    ap_cfg.ap.pmf_cfg.required = false;
+    ap_cfg.ap.authmode = ap_auth;
+    /* WPA3-Personal 必须开启 PMF；WPA2/WPA3 过渡模式允许无 PMF 的旧客户端接入 */
+    ap_cfg.ap.pmf_cfg.capable = (ap_auth != WIFI_AUTH_OPEN);
+    ap_cfg.ap.pmf_cfg.required = (ap_auth == WIFI_AUTH_WPA3_PSK);
+    /* SAE PWE 同时支持 H2E 与 Hunting-and-Pecking，兼容更多客户端 */
+    if (ap_auth == WIFI_AUTH_WPA3_PSK || ap_auth == WIFI_AUTH_WPA2_WPA3_PSK) {
+        ap_cfg.ap.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+    }
 
     esp_err_t err = esp_wifi_set_mode(WIFI_MODE_APSTA);
     if (err != ESP_OK) {

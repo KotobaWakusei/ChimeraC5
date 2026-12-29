@@ -28,6 +28,8 @@ bool mod_scan_is_done(void);   /* 最近一次扫描是否已完成（取消也�
 int mod_scan_result_count(void);
 const mod_scan_result_t *mod_scan_results(void);
 const char *mod_scan_auth_name(int authmode);
+bool mod_scan_auth_is_wpa3(int authmode); /* SAE / WPA3-Enterprise / DPP 等 WPA3 系列 */
+bool mod_scan_auth_is_owe(int authmode);  /* OWE（Enhanced Open，非 SAE） */
 
 #ifdef __cplusplus
 }

@@ -2,6 +2,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const rssiClass = r => r >= -60 ? 'r0' : (r >= -75 ? 'r1' : 'r2');
+  const authClass = a => a.wpa3 ? 'wpa3' : (a.owe ? 'owe' : '');
 
   /* ---------- 标签页 ---------- */
   const pages = ['scan', 'ble', 'settings', 'about'];
@@ -26,7 +27,7 @@
         '<td>' + a.ch + '</td>' +
         '<td><span class="band ' + (a.band === '5g' ? 'b5' : 'b24') + '">' + esc(a.band) + '</span></td>' +
         '<td class="' + rssiClass(a.rssi) + '">' + a.rssi + ' dBm</td>' +
-        '<td>' + esc(a.auth) + '</td></tr>';
+        '<td><span class="auth ' + authClass(a) + '">' + esc(a.auth) + '</span></td></tr>';
     }
     $('n24').textContent = n24;
     $('n5').textContent = n5;
@@ -91,6 +92,7 @@
       form.ap_pass.value = s.ap_pass || '';
       form.ap_channel.value = s.ap_channel;
       form.ble_scan_sec.value = s.ble_scan_sec;
+      form.ap_auth.value = s.ap_auth || 'wpa2_wpa3';
     } catch (e) {
       $('set-status').textContent = '读取设置失败';
     }
@@ -116,6 +118,7 @@
     form.ap_pass.value = 'chimera1234';
     form.ap_channel.value = '6';
     form.ble_scan_sec.value = '8';
+    form.ap_auth.value = 'wpa2_wpa3';
     $('set-status').textContent = '已填入默认值，点击“保存设置”后生效';
   });
 

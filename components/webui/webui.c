@@ -189,13 +189,16 @@ static esp_err_t results_get(httpd_req_t *req)
         n = snprintf(chunk, sizeof(chunk),
                      "%s{\"band\":\"%s\",\"ch\":%u,"
                      "\"bssid\":\"%02x:%02x:%02x:%02x:%02x:%02x\","
-                     "\"ssid\":\"%s\",\"rssi\":%d,\"auth\":\"%s\"}",
+                     "\"ssid\":\"%s\",\"rssi\":%d,\"auth\":\"%s\","
+                     "\"wpa3\":%s,\"owe\":%s}",
                      (i > 0) ? "," : "",
                      rs[i].band ? "5g" : "2.4g",
                      (unsigned)rs[i].channel,
                      rs[i].bssid[0], rs[i].bssid[1], rs[i].bssid[2],
                      rs[i].bssid[3], rs[i].bssid[4], rs[i].bssid[5],
-                     ssid, (int)rs[i].rssi, mod_scan_auth_name(rs[i].authmode));
+                     ssid, (int)rs[i].rssi, mod_scan_auth_name(rs[i].authmode),
+                     mod_scan_auth_is_wpa3(rs[i].authmode) ? "true" : "false",
+                     mod_scan_auth_is_owe(rs[i].authmode) ? "true" : "false");
         if (n > 0 && n < (int)sizeof(chunk)) {
             httpd_resp_send_chunk(req, chunk, n);
         }
@@ -292,9 +295,10 @@ static esp_err_t settings_get(httpd_req_t *req)
     char buf[768];
     int n = snprintf(buf, sizeof(buf),
                      "{\"ap_ssid\":\"%s\",\"ap_pass\":\"%s\",\"ap_channel\":%u,"
-                     "\"ble_scan_sec\":%u,\"active_ap_ssid\":\"%s\"}",
+                     "\"ble_scan_sec\":%u,\"ap_auth\":\"%s\",\"active_ap_ssid\":\"%s\"}",
                      ssid_esc, pass_esc,
                      (unsigned)cfg.ap_channel, (unsigned)cfg.ble_scan_sec,
+                     cfg.ap_auth,
                      s_ap_ssid);
     if (n < 0 || n >= (int)sizeof(buf)) {
         return httpd_resp_send_500(req);
@@ -353,6 +357,15 @@ static esp_err_t settings_post(httpd_req_t *req)
             return httpd_resp_sendstr(req, "{\"ok\":false,\"err\":\"ble_scan_sec: 2-60\"}");
         }
         cfg.ble_scan_sec = (uint16_t)sec;
+    }
+    if (form_get(body, "ap_auth", val, sizeof(val))) {
+        radio_ap_auth_t auth;
+        if (!radio_core_ap_auth_from_name(val, &auth)) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req,
+                "{\"ok\":false,\"err\":\"ap_auth: open / wpa2 / wpa2_wpa3 / wpa3\"}");
+        }
+        copy_str(cfg.ap_auth, sizeof(cfg.ap_auth), radio_core_ap_auth_name(auth));
     }
 
     esp_err_t err = chimera_settings_save(&cfg);
@@ -432,7 +445,10 @@ esp_err_t webui_start(void)
     const char *ssid = (cfg.ap_ssid[0] != '\0') ? cfg.ap_ssid : auto_ssid;
     snprintf(s_ap_ssid, sizeof(s_ap_ssid), "%s", ssid);
 
-    err = radio_core_start_ap(ssid, cfg.ap_pass, cfg.ap_channel);
+    radio_ap_auth_t ap_auth = RADIO_AP_AUTH_WPA2_WPA3_PSK;
+    (void)radio_core_ap_auth_from_name(cfg.ap_auth, &ap_auth);
+
+    err = radio_core_start_ap(ssid, cfg.ap_pass, cfg.ap_channel, ap_auth);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "start softap failed: %s", esp_err_to_name(err));
         return err;
@@ -466,9 +482,9 @@ esp_err_t webui_start(void)
         httpd_register_uri_handler(s_server, &uris[i]);
     }
 
-    ESP_LOGI(TAG, "WebUI ready: join Wi-Fi \"%s\" (pass %s), open http://192.168.4.1/",
-             s_ap_ssid, cfg.ap_pass);
-    printf("WebUI: 连接 Wi-Fi \"%s\"（密码 %s）后访问 http://192.168.4.1/\n",
-           s_ap_ssid, cfg.ap_pass);
+    ESP_LOGI(TAG, "WebUI ready: join Wi-Fi \"%s\" (auth %s, pass %s), open http://192.168.4.1/",
+             s_ap_ssid, radio_core_ap_auth_name(ap_auth), cfg.ap_pass);
+    printf("WebUI: 连接 Wi-Fi \"%s\"（加密 %s，密码 %s）后访问 http://192.168.4.1/\n",
+           s_ap_ssid, radio_core_ap_auth_name(ap_auth), cfg.ap_pass);
     return ESP_OK;
 }
