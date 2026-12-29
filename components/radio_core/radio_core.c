@@ -1,0 +1,137 @@
+#include "radio_core.h"
+
+#include "esp_err.h"
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
+
+static const char *TAG = "radio_core";
+
+static bool s_ready = false;
+static radio_band_t s_band = RADIO_BAND_2G;
+static uint8_t s_channel = 1;
+
+bool radio_core_channel_valid(radio_band_t band, uint8_t channel)
+{
+    if (band == RADIO_BAND_2G) {
+        return channel >= 1 && channel <= 14;
+    }
+    /* 5 GHz 常见信道范围（UNII-1/2/3）；具体可否使用由 esp_wifi 按地区/DFS 再校验 */
+    return channel >= 32 && channel <= 177;
+}
+
+const char *radio_core_band_name(radio_band_t band)
+{
+    return (band == RADIO_BAND_5G) ? "5g" : "2.4g";
+}
+
+esp_err_t radio_core_init(void)
+{
+    if (s_ready) {
+        return ESP_OK;
+    }
+
+    esp_err_t err = esp_netif_init();
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = esp_event_loop_create_default();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+        return err;
+    }
+
+    if (esp_netif_create_default_wifi_sta() == NULL) {
+        ESP_LOGE(TAG, "esp_netif_create_default_wifi_sta failed");
+        return ESP_FAIL;
+    }
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    err = esp_wifi_init(&cfg);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = esp_wifi_start();
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    /* ESP32-C5：默认先切到 2.4G-only；扫描时按 band 逐轮切换 */
+    err = esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_wifi_set_band_mode failed: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    s_band = RADIO_BAND_2G;
+    s_channel = 1;
+    s_ready = true;
+    ESP_LOGI(TAG, "wifi ready (ESP32-C5 dual-band, band switched per operation)");
+    return ESP_OK;
+}
+
+bool radio_core_is_ready(void)
+{
+    return s_ready;
+}
+
+esp_err_t radio_core_set_band(radio_band_t band)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (band != RADIO_BAND_2G && band != RADIO_BAND_5G) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    esp_err_t err = esp_wifi_set_band_mode(band == RADIO_BAND_5G ? WIFI_BAND_MODE_5G_ONLY
+                                                                  : WIFI_BAND_MODE_2G_ONLY);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    s_band = band;
+    /* 切 band 后 esp_wifi 会分配默认信道：2.4G -> 1，5G -> 36 */
+    s_channel = (band == RADIO_BAND_5G) ? 36 : 1;
+    return ESP_OK;
+}
+
+esp_err_t radio_core_set_channel(uint8_t channel)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (!radio_core_channel_valid(s_band, channel)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    esp_err_t err = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    s_channel = channel;
+    return ESP_OK;
+}
+
+radio_band_t radio_core_get_band(void)
+{
+    return s_band;
+}
+
+uint8_t radio_core_get_channel(void)
+{
+    return s_channel;
+}

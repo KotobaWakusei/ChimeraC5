@@ -1,0 +1,48 @@
+{
+  "id": "xiao_esp32c5",
+  "name": "Seeed Studio XIAO ESP32-C5",
+  "chip": "esp32c5",
+  "flash_mb": 8,
+  "psram_mb": 0,
+  "cpu": {
+    "hp_core_mhz": 240,
+    "lp_core_mhz": 48
+  },
+  "radio": {
+    "wifi": ["2.4g", "5g"],
+    "wifi_generation": "wifi6",
+    "wifi_streams": "1t1r",
+    "ble": true,
+    "ieee802154": true,
+    "note": "Wi-Fi / BLE / 802.15.4 分时共存，同一时刻只能占用一个射频任务"
+  },
+  "display": {
+    "driver": "ssd1306",
+    "bus": "i2c",
+    "size": [128, 64],
+    "addr": "0x3c"
+  },
+  "storage": {
+    "type": "microsd",
+    "bus": "spi"
+  },
+  "gps": {
+    "model": "atgm336h",
+    "bus": "uart",
+    "baud": 9600
+  },
+  "input": {
+    "buttons": ["boot"]
+  },
+  "output": {
+    "buzzer": "passive",
+    "led": "ws2812"
+  },
+  "modules": [
+    "wifi.scan",
+    "wardrive",
+    "foxhunt",
+    "gps"
+  ],
+  "notes": "接线与引脚分配请对照 Seeed 官方文档与 Warwalker 项目的硬件表；本文件只描述能力，不包含引脚号。"
+}

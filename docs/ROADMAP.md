@@ -1,0 +1,61 @@
+# ChimeraC5 路线图
+
+> 每个里程碑都有可验收的产物；上一项未验收不进入下一项。
+
+## M0 工程骨架（本次交付）
+
+- [x] ESP-IDF 工程结构（`CMakeLists.txt`、`sdkconfig.defaults`、`partitions.csv`）
+- [x] 命令总线：`help / tools / run / stop / status` + 主动工具授权闸门
+- [x] Tool 注册表 + `chimera_tool_t` 接口
+- [x] `wifi.scan` 工具桩、`radio_core` 桩
+- [x] 板级 Profile 示例 `boards/xiao_esp32c5.json`
+- [ ] 在 ESP-IDF v5.5.4 下 `idf.py build` 通过（待验证）
+
+**验收**：串口输入 `tools` 能看到 `wifi.scan`，`run wifi.scan` 打印桩提示。
+
+## M1 基础无线（单机）
+
+- [x] `radio_core`：`esp_netif` + `esp_event` + `esp_wifi` 初始化（STA，RAM 存储），默认 2.4G-only
+- [x] `radio_core`：`esp_wifi_set_band_mode()` 在 2.4G-only / 5G-only 间切换；`set_channel()` 校验并切信道
+- [ ] 信道调度器 + 射频占用锁
+- [x] `wifi.scan`：2.4G / 5G 两轮扫描（阻塞式），结果按 `EVT:wifi.scan.ap:...` 输出；支持 `stop` 取消
+- [x] 串口 CLI（`run wifi.scan` 等命令）
+- [ ] 简易终端 TUI（对应 M5SHARK 的终端风格）
+
+**验收**：在窗边能同时列出 2.4G 与 5G 的 AP，含 band / channel / BSSID / SSID / RSSI。
+
+## M2 抓包与测绘
+
+- 流式存储组件：PCAP（DLT 127 + radiotap）、WiGLE CSV、GPX
+- GPS 服务（NMEA，9600 波特）
+- `wardrive`（Wi-Fi + BLE 双行 WiGLE CSV，无 GPS fix 时记 0,0）
+- `foxhunt`（按 RSSI 蜂鸣，Warwalker 思路）
+- 定长哈希去重表
+
+**验收**：走一段路，产出的 WiGLE CSV 能导入 WiGLE 地图；内存占用全程基本不变。
+
+## M3 主动测试与检测（仅授权网络）
+
+- `wifi.deauth`（双向帧，参考 GhostESP 文档）、`wifi.beacon`、`evilportal`、`eapol` 抓握手
+- `detect.deauth`（监听附近 AP 的 Deauth 帧并告警）、`packet-monitor`
+- NVS 白名单（SSID/BSSID）+ 审计日志
+- 5 GHz 频道表按地区裁剪，DFS 默认跳过
+
+**验收**：在自有实验室路由器上验证，抓包文件能进 Wireshark / hashcat。
+
+## M4 多前端与双机
+
+- WebUI（AP 模式 + 静态页面 + 命令总线桥）
+- BLE GATT 命令协议（CMD/RSP/STATUS/DATA，仿 Biscuit）与手机 App
+- 双机 Link：UART / ESP-NOW，`manager` / `node` 角色与 `REQ/RSP/EVT` 帧
+- Flipper App（可选）
+
+**验收**：无屏 C5 dongle 用手机 App 完成扫描；两台 C5 一机 2.4G、一机 5G 同时 wardrive。
+
+## M5 扩展与发布
+
+- 外设：NRF24×3、CC1101、PN532（NFC）、IR、BadUSB
+- 脚本运行时（Lua 或 JS 二选一）与 SD 原生 App
+- GitHub Actions 构建矩阵 + Web Flasher + `merged.bin`
+
+**验收**：新增一块板子只需加一个 `boards/<id>.json` + 配置，CI 自动出固件。
