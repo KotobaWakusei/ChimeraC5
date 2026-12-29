@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "chimera_settings.h"
 #include "radio_core.h"
 
 #define SCAN_MAX_APS    64
@@ -136,7 +137,7 @@ static void emit_ap(const wifi_ap_record_t *ap, radio_band_t band)
     }
 }
 
-static void scan_band(radio_band_t band)
+static void scan_band(radio_band_t band, const chimera_settings_t *sc)
 {
     const char *band_name = radio_core_band_name(band);
 
@@ -148,10 +149,15 @@ static void scan_band(radio_band_t band)
     }
 
     wifi_scan_config_t cfg = {0};
-    cfg.show_hidden = true;
-    cfg.scan_type = WIFI_SCAN_TYPE_ACTIVE;
-    cfg.scan_time.active.min = 40;
-    cfg.scan_time.active.max = 120;
+    cfg.show_hidden = (sc->scan_show_hidden != 0);
+    if (sc->scan_active) {
+        cfg.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+        cfg.scan_time.active.min = sc->scan_min_ms;
+        cfg.scan_time.active.max = sc->scan_max_ms;
+    } else {
+        cfg.scan_type = WIFI_SCAN_TYPE_PASSIVE;
+        cfg.scan_time.passive = sc->scan_max_ms;
+    }
 
     /* 阻塞式扫描：返回时结果已就绪；stop 时 esp_wifi_scan_stop() 会让它提前返回 */
     err = esp_wifi_scan_start(&cfg, true);
@@ -196,9 +202,13 @@ static void scan_task(void *arg)
     s_result_count = 0;
     s_done = false;
 
-    scan_band(RADIO_BAND_2G);
+    /* 每次扫描读取一次持久化设置（主动/被动、驻留时间、隐藏 SSID） */
+    chimera_settings_t sc;
+    chimera_settings_load(&sc);
+
+    scan_band(RADIO_BAND_2G, &sc);
     if (!s_cancel) {
-        scan_band(RADIO_BAND_5G);
+        scan_band(RADIO_BAND_5G, &sc);
     }
 
     /* 扫描会切到 5G-only；结束后必须切回 2.4G，否则 SoftAP（WebUI）会掉线/无法工作 */

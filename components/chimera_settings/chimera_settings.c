@@ -10,8 +10,16 @@
 #define KEY_AP_SSID       "ap_ssid"
 #define KEY_AP_PASS       "ap_pass"
 #define KEY_AP_CHANNEL    "ap_ch"
-#define KEY_BLE_SCAN_SEC  "ble_sec"
+#define KEY_AP_MAXCONN    "ap_maxconn"
+#define KEY_AP_HIDDEN     "ap_hidden"
 #define KEY_AP_AUTH       "ap_auth"
+#define KEY_SC_ACTIVE     "sc_active"
+#define KEY_SC_MIN        "sc_min"
+#define KEY_SC_MAX        "sc_max"
+#define KEY_SC_HIDDEN     "sc_hidden"
+#define KEY_BLE_SCAN_SEC  "ble_sec"
+#define KEY_UI_LANG       "ui_lang"
+#define KEY_UI_REFRESH    "ui_refresh"
 
 static const char *TAG = "settings";
 
@@ -27,9 +35,22 @@ void chimera_settings_defaults(chimera_settings_t *s)
     memset(s, 0, sizeof(*s));
     s->ap_ssid[0] = '\0';
     snprintf(s->ap_pass, sizeof(s->ap_pass), "chimera1234");
-    s->ap_channel = 6;
-    s->ble_scan_sec = 8;
     snprintf(s->ap_auth, sizeof(s->ap_auth), "wpa2_wpa3");
+    s->ap_channel = 6;
+    s->ap_max_conn = 2;
+    s->ap_hidden = 0;
+    s->scan_active = 1;
+    s->scan_show_hidden = 1;
+    s->scan_min_ms = 40;
+    s->scan_max_ms = 120;
+    s->ble_scan_sec = 8;
+    snprintf(s->ui_lang, sizeof(s->ui_lang), "zh");
+    s->ui_refresh_ms = 1000;
+}
+
+static bool lang_valid(const char *lang)
+{
+    return strcmp(lang, "zh") == 0 || strcmp(lang, "en") == 0 || strcmp(lang, "ja") == 0;
 }
 
 static void sanitize(chimera_settings_t *s)
@@ -37,20 +58,57 @@ static void sanitize(chimera_settings_t *s)
     s->ap_ssid[sizeof(s->ap_ssid) - 1] = '\0';
     s->ap_pass[sizeof(s->ap_pass) - 1] = '\0';
     s->ap_auth[sizeof(s->ap_auth) - 1] = '\0';
+    s->ui_lang[sizeof(s->ui_lang) - 1] = '\0';
+
     if (strlen(s->ap_pass) < 8 || strlen(s->ap_pass) > 63) {
         snprintf(s->ap_pass, sizeof(s->ap_pass), "chimera1234");
     }
     if (s->ap_channel < 1 || s->ap_channel > 13) {
         s->ap_channel = 6;
     }
-    if (s->ble_scan_sec < 2 || s->ble_scan_sec > 60) {
-        s->ble_scan_sec = 8;
+    if (s->ap_max_conn < 1 || s->ap_max_conn > 4) {
+        s->ap_max_conn = 2;
+    }
+    if (s->ap_hidden > 1) {
+        s->ap_hidden = 0;
     }
     if (strcmp(s->ap_auth, "open") != 0 &&
         strcmp(s->ap_auth, "wpa2") != 0 &&
         strcmp(s->ap_auth, "wpa2_wpa3") != 0 &&
         strcmp(s->ap_auth, "wpa3") != 0) {
         snprintf(s->ap_auth, sizeof(s->ap_auth), "wpa2_wpa3");
+    }
+    if (s->scan_active > 1) {
+        s->scan_active = 1;
+    }
+    if (s->scan_show_hidden > 1) {
+        s->scan_show_hidden = 1;
+    }
+    if (s->scan_min_ms < 20 || s->scan_min_ms > 500) {
+        s->scan_min_ms = 40;
+    }
+    if (s->scan_max_ms < 40 || s->scan_max_ms > 1000) {
+        s->scan_max_ms = 120;
+    }
+    if (s->scan_max_ms < s->scan_min_ms) {
+        s->scan_max_ms = s->scan_min_ms;
+    }
+    if (s->ble_scan_sec < 2 || s->ble_scan_sec > 60) {
+        s->ble_scan_sec = 8;
+    }
+    if (!lang_valid(s->ui_lang)) {
+        snprintf(s->ui_lang, sizeof(s->ui_lang), "zh");
+    }
+    if (s->ui_refresh_ms < 500 || s->ui_refresh_ms > 5000) {
+        s->ui_refresh_ms = 1000;
+    }
+}
+
+static void get_str(nvs_handle_t h, const char *key, char *dst, size_t dst_size, char *buf, size_t buf_size)
+{
+    size_t len = buf_size;
+    if (nvs_get_str(h, key, buf, &len) == ESP_OK) {
+        copy_str(dst, dst_size, buf);
     }
 }
 
@@ -64,26 +122,29 @@ esp_err_t chimera_settings_load(chimera_settings_t *s)
         return ESP_OK; /* 首次启动还没有命名空间 */
     }
 
-    char buf[65];
-    size_t len = sizeof(s->ap_ssid);
-    if (nvs_get_str(h, KEY_AP_SSID, buf, &len) == ESP_OK) {
-        copy_str(s->ap_ssid, sizeof(s->ap_ssid), buf);
-    }
-    len = sizeof(s->ap_pass);
-    if (nvs_get_str(h, KEY_AP_PASS, buf, &len) == ESP_OK) {
-        copy_str(s->ap_pass, sizeof(s->ap_pass), buf);
-    }
+    char buf[96];
+    get_str(h, KEY_AP_SSID, s->ap_ssid, sizeof(s->ap_ssid), buf, sizeof(buf));
+    get_str(h, KEY_AP_PASS, s->ap_pass, sizeof(s->ap_pass), buf, sizeof(buf));
+    get_str(h, KEY_AP_AUTH, s->ap_auth, sizeof(s->ap_auth), buf, sizeof(buf));
+    get_str(h, KEY_UI_LANG, s->ui_lang, sizeof(s->ui_lang), buf, sizeof(buf));
+
     (void)nvs_get_u8(h, KEY_AP_CHANNEL, &s->ap_channel);
+    (void)nvs_get_u8(h, KEY_AP_MAXCONN, &s->ap_max_conn);
+    (void)nvs_get_u8(h, KEY_AP_HIDDEN, &s->ap_hidden);
+    (void)nvs_get_u8(h, KEY_SC_ACTIVE, &s->scan_active);
+    (void)nvs_get_u8(h, KEY_SC_HIDDEN, &s->scan_show_hidden);
+    (void)nvs_get_u16(h, KEY_SC_MIN, &s->scan_min_ms);
+    (void)nvs_get_u16(h, KEY_SC_MAX, &s->scan_max_ms);
     (void)nvs_get_u16(h, KEY_BLE_SCAN_SEC, &s->ble_scan_sec);
-    len = sizeof(s->ap_auth);
-    if (nvs_get_str(h, KEY_AP_AUTH, buf, &len) == ESP_OK) {
-        copy_str(s->ap_auth, sizeof(s->ap_auth), buf);
-    }
+    (void)nvs_get_u16(h, KEY_UI_REFRESH, &s->ui_refresh_ms);
 
     nvs_close(h);
     sanitize(s);
-    ESP_LOGI(TAG, "loaded settings: ap_channel=%u ble_scan_sec=%u ap_auth=%s",
-             (unsigned)s->ap_channel, (unsigned)s->ble_scan_sec, s->ap_auth);
+    ESP_LOGI(TAG, "loaded: ch=%u maxconn=%u hidden=%u auth=%s scan(act=%u hid=%u %u-%ums) ble=%us lang=%s ref=%ums",
+             (unsigned)s->ap_channel, (unsigned)s->ap_max_conn, (unsigned)s->ap_hidden, s->ap_auth,
+             (unsigned)s->scan_active, (unsigned)s->scan_show_hidden,
+             (unsigned)s->scan_min_ms, (unsigned)s->scan_max_ms,
+             (unsigned)s->ble_scan_sec, s->ui_lang, (unsigned)s->ui_refresh_ms);
     return ESP_OK;
 }
 
@@ -95,22 +156,20 @@ esp_err_t chimera_settings_save(const chimera_settings_t *s)
         return err;
     }
 
-    err = nvs_set_str(h, KEY_AP_SSID, s->ap_ssid);
-    if (err == ESP_OK) {
-        err = nvs_set_str(h, KEY_AP_PASS, s->ap_pass);
-    }
-    if (err == ESP_OK) {
-        err = nvs_set_u8(h, KEY_AP_CHANNEL, s->ap_channel);
-    }
-    if (err == ESP_OK) {
-        err = nvs_set_u16(h, KEY_BLE_SCAN_SEC, s->ble_scan_sec);
-    }
-    if (err == ESP_OK) {
-        err = nvs_set_str(h, KEY_AP_AUTH, s->ap_auth);
-    }
-    if (err == ESP_OK) {
-        err = nvs_commit(h);
-    }
+    if (err == ESP_OK) err = nvs_set_str(h, KEY_AP_SSID, s->ap_ssid);
+    if (err == ESP_OK) err = nvs_set_str(h, KEY_AP_PASS, s->ap_pass);
+    if (err == ESP_OK) err = nvs_set_str(h, KEY_AP_AUTH, s->ap_auth);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_AP_CHANNEL, s->ap_channel);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_AP_MAXCONN, s->ap_max_conn);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_AP_HIDDEN, s->ap_hidden);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_SC_ACTIVE, s->scan_active);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_SC_HIDDEN, s->scan_show_hidden);
+    if (err == ESP_OK) err = nvs_set_u16(h, KEY_SC_MIN, s->scan_min_ms);
+    if (err == ESP_OK) err = nvs_set_u16(h, KEY_SC_MAX, s->scan_max_ms);
+    if (err == ESP_OK) err = nvs_set_u16(h, KEY_BLE_SCAN_SEC, s->ble_scan_sec);
+    if (err == ESP_OK) err = nvs_set_str(h, KEY_UI_LANG, s->ui_lang);
+    if (err == ESP_OK) err = nvs_set_u16(h, KEY_UI_REFRESH, s->ui_refresh_ms);
+    if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     return err;
 }

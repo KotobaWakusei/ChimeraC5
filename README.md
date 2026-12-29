@@ -2,7 +2,7 @@
 
 > 面向 ESP32-C5 的模块化无线安全研究固件 —— 把 ESP32 Marauder、GhostESP、nRFBox PRO、Biscuit、Bruce、Warwalker 的长处整合进**同一套架构**。
 >
-> **当前状态：M0 骨架 + M1 核心 + 最小 WebUI + BLE 扫描 + WPA3 支持（2026-12-29）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换；SoftAP 支持 WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF）、`wifi.scan`（2.4G / 5G 分两轮扫描，识别 WPA3 / OWE / WPA3-Enterprise 并输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、Deauther 风格 WebUI（扫描 / 蓝牙 / 设置 / 关于 四个标签，`esp_http_server` + SoftAP）以及 NVS 持久化设置（AP 名称/密码/加密方式/信道、BLE 扫描时长）。
+> **当前状态：M0 骨架 + M1 核心 + 全能 WebUI + 系统监控 + BLE 扫描 + WPA3 支持（2026-12-29，v0.2.0-webui）**。已实现：命令总线、Tool 注册表、双频 `radio_core`（ESP-IDF 原生 `esp_wifi` 初始化 + 2.4G/5G band 切换；SoftAP 支持 WPA2 / WPA2+WPA3 过渡 / WPA3-Personal SAE + PMF，可配置最大连接数与隐藏 SSID）、`wifi.scan`（2.4G / 5G 分两轮扫描，支持主动/被动与驻留时间设置，识别 WPA3 / OWE / WPA3-Enterprise 并输出 `EVT:wifi.scan.ap` 事件）、`ble.scan`（NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 事件）、**全能 WebUI**（顶部状态栏实时显示 CPU / 内存 / 运行时间；扫描 / 蓝牙 / 设置 / 关于 四个标签；表格搜索/频段筛选/排序、可停止扫描；详细设置项；中/英/日三语言默认中文）、`sysmon` 系统监控（FreeRTOS idle 计数器算 CPU%、内部 RAM 快照，1s 采样）以及 NVS 持久化设置（13 个键）。
 
 ## 设计一句话
 
@@ -36,11 +36,12 @@ chimera-c5/
 │   │   └── include/
 │   │       ├── chimera_cmd.h
 │   │       └── chimera_tool.h
-│   ├── chimera_settings/          # NVS 持久化设置（AP 配置 / BLE 扫描时长）
+│   ├── chimera_settings/          # NVS 持久化设置（AP / 扫描 / BLE / 界面语言与刷新，13 个键）
 │   ├── radio_core/                # 双频射频核心（esp_wifi 初始化 + band 切换 + SoftAP）
 │   ├── mod_scan/                  # wifi.scan 双频扫描（2.4G / 5G 两轮 + 结果缓存）
 │   ├── mod_ble_scan/              # ble.scan BLE 被动扫描（NimBLE）
-│   └── webui/                     # Deauther 风格 WebUI（SoftAP + esp_http_server + 内嵌页面）
+│   ├── sysmon/                    # CPU / 内存 / 运行时间监控（1s 采样，供 WebUI 顶栏）
+│   └── webui/                     # 全能 WebUI（SoftAP + esp_http_server + 内嵌页面 + i18n zh/en/ja）
 └── main/
     └── chimera_main.c             # 入口：初始化 NVS → 注册工具 → 启动 WebUI → 串口命令循环
 ```
@@ -72,7 +73,7 @@ run wifi.scan
 run ble.scan
 ```
 
-同时设备会开一个 WebUI 热点 `ChimeraC5-XXXX`（默认密码 `chimera1234`），手机/电脑连上后打开 `http://192.168.4.1/` 即可在网页里扫描 Wi-Fi（2.4G+5G）和 BLE 设备、修改并持久化设置。完整说明见 [`docs/USAGE.md`](docs/USAGE.md)。
+同时设备会开一个 WebUI 热点 `ChimeraC5-XXXX`（默认密码 `chimera1234`），手机/电脑连上后打开 `http://192.168.4.1/` 即可在网页里扫描 Wi-Fi（2.4G+5G）和 BLE 设备、搜索筛选排序、查看顶部实时 CPU/内存占用、修改并持久化全部设置、切换中文/English/日本語。完整说明见 [`docs/USAGE.md`](docs/USAGE.md)。
 
 `run wifi.scan` 会依次扫描 2.4G 与 5G（各 1~3 秒），输出形如：
 

@@ -43,9 +43,11 @@ bool radio_core_is_ready(void);
  *      RADIO_AP_AUTH_WPA2_WPA3_PSK WPA2/WPA3-Personal 过渡模式（PMF 可选）
  *      RADIO_AP_AUTH_WPA3_PSK      WPA3-Personal / SAE（强制 PMF + H2E）
  *    WPA2/WPA3 系列要求 password 长度 8-63；密码不合规时回退到 OPEN
+ *  - max_conn 为最大接入客户端数（1-4，越界按 2 处理）
+ *  - hidden 为 true 时不广播 SSID（隐藏热点）
  */
 esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t channel,
-                              radio_ap_auth_t auth);
+                              radio_ap_auth_t auth, uint8_t max_conn, bool hidden);
 
 esp_err_t radio_core_set_band(radio_band_t band);
 esp_err_t radio_core_set_channel(uint8_t channel);

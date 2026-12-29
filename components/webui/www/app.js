@@ -1,153 +1,591 @@
 (() => {
+  'use strict';
+
   const $ = id => document.getElementById(id);
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rssiClass = r => r >= -60 ? 'r0' : (r >= -75 ? 'r1' : 'r2');
   const authClass = a => a.wpa3 ? 'wpa3' : (a.owe ? 'owe' : '');
 
-  /* ---------- 标签页 ---------- */
+  /* ================= 多语言（默认中文） ================= */
+  const I18N = {
+    zh: {
+      'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · 仅限授权网络',
+      'nav.scan': '扫描', 'nav.ble': '蓝牙', 'nav.settings': '设置', 'nav.about': '关于',
+      'sys.cpu': 'CPU', 'sys.mem': '内存', 'sys.up': '运行',
+      'scan.start': '扫描 Wi-Fi（2.4G + 5G）', 'scan.stop': '停止',
+      'scan.idle': '就绪', 'scan.starting': '正在启动扫描…',
+      'scan.running': '扫描中…（切 5 GHz 时热点会短暂断开）', 'scan.done': '扫描完成',
+      'scan.disconnected': '热点切换中，正在重连…', 'scan.fail': '启动失败：',
+      'scan.k24': '2.4 GHz', 'scan.k5': '5 GHz', 'scan.total': '合计', 'scan.strongest': '最强信号',
+      'scan.search': '搜索 SSID / BSSID / 加密…', 'scan.band.all': '全部频段',
+      'scan.sort.rssi': '信号最强优先', 'scan.sort.ch': '按信道', 'scan.sort.ssid': '按 SSID',
+      'th.ssid': 'SSID', 'th.bssid': 'BSSID', 'th.ch': '信道', 'th.band': '频段', 'th.signal': '信号', 'th.auth': '加密',
+      'scan.empty': '暂无数据，点击“扫描 Wi-Fi”', 'scan.nomatch': '没有匹配的结果', 'scan.hidden': '(隐藏)',
+      'scan.note': '设备只有一根射频：扫到 5 GHz 那几秒热点会短暂断开，页面会自动重连；扫完自动回到 2.4 GHz。主动/被动扫描与每信道驻留时间可在「设置」里调整。',
+      'ble.start': '扫描 BLE 设备', 'ble.stop': '停止',
+      'ble.idle': '就绪', 'ble.starting': '正在启动扫描…', 'ble.running': '扫描中…', 'ble.done': '扫描完成', 'ble.fail': '启动失败：',
+      'ble.count': '发现设备',
+      'th.name': '名称', 'th.addr': 'MAC 地址', 'th.addrtype': '地址类型', 'th.rssi': '信号',
+      'ble.empty': '暂无数据，点击“扫描 BLE 设备”', 'ble.nomatch': '没有匹配的结果',
+      'ble.public': '公共', 'ble.random': '随机', 'ble.noname': '(无名称)',
+      'ble.search': '搜索名称 / MAC…',
+      'ble.note': '被动扫描（只听广播，不发起连接）；时长在「设置」里调整，默认 8 秒。BLE 与 Wi-Fi 共用射频，请不要同时运行。',
+      'set.group.ap': '热点（SoftAP）', 'set.group.scan': 'Wi-Fi 扫描', 'set.group.ble': 'BLE 扫描', 'set.group.ui': '界面与语言',
+      'set.ap_ssid': 'AP 名称（留空 = 自动 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自动（ChimeraC5-XXXX）',
+      'set.ap_pass': 'AP 密码（8–63 个 ASCII 可见字符）', 'set.ap_auth': 'AP 加密方式',
+      'auth.open': '开放网络（无密码）', 'auth.wpa2': '仅 WPA2-PSK',
+      'auth.wpa2_wpa3': 'WPA2/WPA3 过渡模式（推荐）', 'auth.wpa3': 'WPA3-Personal / SAE（强制 PMF）',
+      'set.ap_channel': 'AP 信道（2.4 GHz，1–13）', 'set.ap_max_conn': 'AP 最大连接数（1–4）',
+      'set.ap_hidden': '隐藏 AP（不广播 SSID）',
+      'set.scan_active': '主动扫描（发 Probe Request；关闭则为被动只听）', 'set.scan_hidden': '报告中包含隐藏 SSID',
+      'set.scan_min': '每信道最短驻留（ms，20–500）', 'set.scan_max': '每信道最长驻留（ms，40–1000，需 ≥ 最短驻留）',
+      'set.ble_sec': 'BLE 扫描时长（秒，2–60）',
+      'set.ui_lang': '界面语言（默认中文）', 'set.ui_refresh': '状态刷新间隔（ms，500–5000）',
+      'set.save': '保存设置', 'set.reset': '恢复默认并保存', 'set.reboot': '重启设备',
+      'set.reboot.confirm': '确定重启设备？当前连接会断开，约几秒后恢复。',
+      'set.reboot.sent': '设备正在重启…请稍候重新连接热点',
+      'set.reset.confirm': '恢复为默认设置并立即保存？',
+      'set.saving': '保存中…', 'set.saved': '已保存（AP 与扫描设置重启后生效，界面设置已生效）',
+      'set.fail': '保存失败：', 'set.read_fail': '读取设置失败', 'set.conn_fail': '保存失败：连接错误',
+      'set.note': '设置存入 NVS（掉电不丢）。AP 名称 / 密码 / 加密方式（含 WPA3）/ 信道 / 最大连接数 / 隐藏、扫描模式与驻留时间、BLE 时长在重启后生效；语言与刷新间隔保存后立即生效。',
+      'about.name': '名称', 'about.version': '版本', 'about.chip': '芯片', 'about.idf': 'ESP-IDF',
+      'about.mac_sta': 'STA MAC', 'about.mac_ap': 'AP MAC', 'about.ap_ssid': '当前热点 SSID', 'about.ap_auth': '当前热点加密',
+      'about.free_heap': '空闲堆内存', 'about.min_heap': '历史最低空闲堆', 'about.largest': '最大连续块',
+      'about.tasks': '任务数', 'about.uptime': '运行时间', 'about.tools': '工具',
+      'about.api': 'API',
+      'about.legal': 'ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。',
+      'about.loading': '加载中…', 'about.read_fail': '加载失败'
+    },
+    en: {
+      'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · Authorized networks only',
+      'nav.scan': 'Scan', 'nav.ble': 'Bluetooth', 'nav.settings': 'Settings', 'nav.about': 'About',
+      'sys.cpu': 'CPU', 'sys.mem': 'RAM', 'sys.up': 'Uptime',
+      'scan.start': 'Scan Wi-Fi (2.4G + 5G)', 'scan.stop': 'Stop',
+      'scan.idle': 'Ready', 'scan.starting': 'Starting scan…',
+      'scan.running': 'Scanning… (AP drops briefly while switching to 5 GHz)', 'scan.done': 'Scan complete',
+      'scan.disconnected': 'Reconnecting…', 'scan.fail': 'Start failed: ',
+      'scan.k24': '2.4 GHz', 'scan.k5': '5 GHz', 'scan.total': 'Total', 'scan.strongest': 'Strongest',
+      'scan.search': 'Search SSID / BSSID / auth…', 'scan.band.all': 'All bands',
+      'scan.sort.rssi': 'Strongest RSSI first', 'scan.sort.ch': 'By channel', 'scan.sort.ssid': 'By SSID',
+      'th.ssid': 'SSID', 'th.bssid': 'BSSID', 'th.ch': 'Ch', 'th.band': 'Band', 'th.signal': 'Signal', 'th.auth': 'Auth',
+      'scan.empty': 'No data yet — tap Scan Wi-Fi', 'scan.nomatch': 'No matching results', 'scan.hidden': '(hidden)',
+      'scan.note': 'Single radio: the AP briefly drops while scanning 5 GHz and the page reconnects automatically; it returns to 2.4 GHz afterwards. Active/passive mode and per-channel dwell time can be tuned in Settings.',
+      'ble.start': 'Scan BLE devices', 'ble.stop': 'Stop',
+      'ble.idle': 'Ready', 'ble.starting': 'Starting scan…', 'ble.running': 'Scanning…', 'ble.done': 'Scan complete', 'ble.fail': 'Start failed: ',
+      'ble.count': 'Devices found',
+      'th.name': 'Name', 'th.addr': 'MAC address', 'th.addrtype': 'Addr type', 'th.rssi': 'Signal',
+      'ble.empty': 'No data yet — tap Scan BLE', 'ble.nomatch': 'No matching results',
+      'ble.public': 'Public', 'ble.random': 'Random', 'ble.noname': '(no name)',
+      'ble.search': 'Search name / MAC…',
+      'ble.note': 'Passive scan (listens to advertisements only, never connects); duration is set in Settings (default 8 s). BLE and Wi-Fi share the radio — do not run them at the same time.',
+      'set.group.ap': 'Hotspot (SoftAP)', 'set.group.scan': 'Wi-Fi scan', 'set.group.ble': 'BLE scan', 'set.group.ui': 'Interface & language',
+      'set.ap_ssid': 'AP name (empty = auto ChimeraC5-XXXX)', 'set.ap_ssid.ph': 'Auto (ChimeraC5-XXXX)',
+      'set.ap_pass': 'AP password (8–63 ASCII chars)', 'set.ap_auth': 'AP security mode',
+      'auth.open': 'Open network (no password)', 'auth.wpa2': 'WPA2-PSK only',
+      'auth.wpa2_wpa3': 'WPA2/WPA3 transition (recommended)', 'auth.wpa3': 'WPA3-Personal / SAE (PMF required)',
+      'set.ap_channel': 'AP channel (2.4 GHz, 1–13)', 'set.ap_max_conn': 'Max AP clients (1–4)',
+      'set.ap_hidden': 'Hide AP (do not broadcast SSID)',
+      'set.scan_active': 'Active scan (sends Probe Requests; off = passive listen)', 'set.scan_hidden': 'Include hidden SSIDs in results',
+      'set.scan_min': 'Min dwell per channel (ms, 20–500)', 'set.scan_max': 'Max dwell per channel (ms, 40–1000, >= min)',
+      'set.ble_sec': 'BLE scan duration (s, 2–60)',
+      'set.ui_lang': 'Interface language (default Chinese)', 'set.ui_refresh': 'Refresh interval (ms, 500–5000)',
+      'set.save': 'Save settings', 'set.reset': 'Reset to defaults', 'set.reboot': 'Reboot device',
+      'set.reboot.confirm': 'Reboot now? The connection will drop and recover in a few seconds.',
+      'set.reboot.sent': 'Rebooting… reconnect to the hotspot shortly',
+      'set.reset.confirm': 'Reset all settings to defaults and save?',
+      'set.saving': 'Saving…', 'set.saved': 'Saved (AP & scan settings apply after reboot; UI settings applied now)',
+      'set.fail': 'Save failed: ', 'set.read_fail': 'Failed to load settings', 'set.conn_fail': 'Save failed: connection error',
+      'set.note': 'Stored in NVS (survives power loss). AP name / password / security (incl. WPA3) / channel / max clients / hidden, scan mode & dwell time, BLE duration apply after reboot; language & refresh interval apply immediately after saving.',
+      'about.name': 'Name', 'about.version': 'Version', 'about.chip': 'Chip', 'about.idf': 'ESP-IDF',
+      'about.mac_sta': 'STA MAC', 'about.mac_ap': 'AP MAC', 'about.ap_ssid': 'Active AP SSID', 'about.ap_auth': 'Active AP auth',
+      'about.free_heap': 'Free heap', 'about.min_heap': 'Min free heap ever', 'about.largest': 'Largest free block',
+      'about.tasks': 'Tasks', 'about.uptime': 'Uptime', 'about.tools': 'Tool',
+      'about.api': 'API',
+      'about.legal': 'ChimeraC5 — dual-band wireless security firmware for ESP32-C5. Use only on networks you own or have written permission to test; obey local laws.',
+      'about.loading': 'Loading…', 'about.read_fail': 'Load failed'
+    },
+    ja: {
+      'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · 認可ネットワーク専用',
+      'nav.scan': 'スキャン', 'nav.ble': 'Bluetooth', 'nav.settings': '設定', 'nav.about': '情報',
+      'sys.cpu': 'CPU', 'sys.mem': 'メモリ', 'sys.up': '稼働',
+      'scan.start': 'Wi-Fi スキャン（2.4G + 5G）', 'scan.stop': '停止',
+      'scan.idle': '待機', 'scan.starting': 'スキャン開始中…',
+      'scan.running': 'スキャン中…（5 GHz 切替中は AP が一時切断）', 'scan.done': 'スキャン完了',
+      'scan.disconnected': '再接続中…', 'scan.fail': '開始失敗：',
+      'scan.k24': '2.4 GHz', 'scan.k5': '5 GHz', 'scan.total': '合計', 'scan.strongest': '最強信号',
+      'scan.search': 'SSID / BSSID / 暗号化を検索…', 'scan.band.all': 'すべての帯域',
+      'scan.sort.rssi': '電波強度順', 'scan.sort.ch': 'チャネル順', 'scan.sort.ssid': 'SSID 順',
+      'th.ssid': 'SSID', 'th.bssid': 'BSSID', 'th.ch': 'チャネル', 'th.band': '帯域', 'th.signal': '電波', 'th.auth': '暗号化',
+      'scan.empty': 'データなし —「Wi-Fi スキャン」を押してください', 'scan.nomatch': '一致する結果なし', 'scan.hidden': '(非公開)',
+      'scan.note': '無線は 1 系統のみ：5 GHz スキャン中は AP が数秒切断されますが、自動で再接続し、終了後 2.4 GHz に戻ります。アクティブ/パッシブ方式とチャネル滞在時間は「設定」で変更できます。',
+      'ble.start': 'BLE デバイスをスキャン', 'ble.stop': '停止',
+      'ble.idle': '待機', 'ble.starting': 'スキャン開始中…', 'ble.running': 'スキャン中…', 'ble.done': 'スキャン完了', 'ble.fail': '開始失敗：',
+      'ble.count': '検出デバイス',
+      'th.name': '名前', 'th.addr': 'MAC アドレス', 'th.addrtype': 'アドレス種別', 'th.rssi': '電波',
+      'ble.empty': 'データなし —「BLE スキャン」を押してください', 'ble.nomatch': '一致する結果なし',
+      'ble.public': 'パブリック', 'ble.random': 'ランダム', 'ble.noname': '(名称なし)',
+      'ble.search': '名前 / MAC を検索…',
+      'ble.note': 'パッシブスキャン（アドバタイズのみ受信、接続しません）。時間は「設定」で変更（既定 8 秒）。BLE と Wi-Fi は無線を共有するため同時に実行しないでください。',
+      'set.group.ap': 'ホットスポット (SoftAP)', 'set.group.scan': 'Wi-Fi スキャン', 'set.group.ble': 'BLE スキャン', 'set.group.ui': 'UI と言語',
+      'set.ap_ssid': 'AP 名（空 = 自動 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自動（ChimeraC5-XXXX）',
+      'set.ap_pass': 'AP パスワード（8–63 文字の ASCII）', 'set.ap_auth': 'AP 暗号化方式',
+      'auth.open': 'オープン（パスワードなし）', 'auth.wpa2': 'WPA2-PSK のみ',
+      'auth.wpa2_wpa3': 'WPA2/WPA3 移行モード（推奨）', 'auth.wpa3': 'WPA3-Personal / SAE（PMF 必須）',
+      'set.ap_channel': 'AP チャネル（2.4 GHz、1–13）', 'set.ap_max_conn': 'AP 最大接続数（1–4）',
+      'set.ap_hidden': 'AP を隠す（SSID を非公開）',
+      'set.scan_active': 'アクティブスキャン（Probe Request 送信；OFF でパッシブ）', 'set.scan_hidden': '非公開 SSID も結果に含める',
+      'set.scan_min': 'チャネル最短滞在（ms、20–500）', 'set.scan_max': 'チャネル最長滞在（ms、40–1000、最短以上）',
+      'set.ble_sec': 'BLE スキャン時間（秒、2–60）',
+      'set.ui_lang': '表示言語（既定：中国語）', 'set.ui_refresh': '更新間隔（ms、500–5000）',
+      'set.save': '設定を保存', 'set.reset': '既定値に戻して保存', 'set.reboot': '再起動',
+      'set.reboot.confirm': '再起動しますか？接続が切れ、数秒後に復旧します。',
+      'set.reboot.sent': '再起動中…しばらくしてから再接続してください',
+      'set.reset.confirm': 'すべての設定を既定値に戻して保存しますか？',
+      'set.saving': '保存中…', 'set.saved': '保存しました（AP・スキャン設定は再起動後に反映、UI 設定は即時反映）',
+      'set.fail': '保存に失敗：', 'set.read_fail': '設定の読み込みに失敗', 'set.conn_fail': '保存に失敗：接続エラー',
+      'set.note': '設定は NVS に保存されます（電源断でも保持）。AP 名 / パスワード / 暗号化（WPA3 含む）/ チャネル / 最大接続数 / 非公開、スキャン方式と滞在時間、BLE 時間は再起動後に反映。言語と更新間隔は保存後すぐ反映されます。',
+      'about.name': '名前', 'about.version': 'バージョン', 'about.chip': 'チップ', 'about.idf': 'ESP-IDF',
+      'about.mac_sta': 'STA MAC', 'about.mac_ap': 'AP MAC', 'about.ap_ssid': '現在の AP SSID', 'about.ap_auth': '現在の AP 暗号化',
+      'about.free_heap': '空きヒープ', 'about.min_heap': '最小空きヒープ', 'about.largest': '最大連続ブロック',
+      'about.tasks': 'タスク数', 'about.uptime': '稼働時間', 'about.tools': 'ツール',
+      'about.api': 'API',
+      'about.legal': 'ChimeraC5 — ESP32-C5 デュアルバンド無線セキュリティファームウェア。自分が所有する、または書面で許可を得たネットワークにのみ使用してください。現地の法律を遵守してください。',
+      'about.loading': '読み込み中…', 'about.read_fail': '読み込みに失敗'
+    }
+  };
+
+  let lang = 'zh';
+  const t = k => (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k;
+
+  /* ================= 状态 ================= */
+  let tab = 'scan';
+  let wifiData = null;
+  let bleData = null;
+  let infoData = null;
+  let wifiOffline = false;
+  let bleOffline = false;
+  let refreshMs = 1000;
+  let pollTimer = null;
+
+  const form = $('settings-form');
+
+  function applyI18n() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    if (wifiData) renderWifi();
+    if (bleData) renderBle();
+    if (infoData) renderInfo();
+    updateWifiStatus();
+    updateBleStatus();
+    if ($('btn-scan-stop').hidden && !$('btn-scan').disabled) {
+      /* 状态文案已刷新 */
+    }
+  }
+
+  /* ================= 标签页 ================= */
   const pages = ['scan', 'ble', 'settings', 'about'];
   function showTab(name) {
     if (!pages.includes(name)) name = 'scan';
+    tab = name;
     pages.forEach(p => { $('page-' + p).hidden = (p !== name); });
     document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.tab === name));
+    if (name === 'scan') pollWifi();
+    if (name === 'ble') pollBle();
     if (name === 'settings') loadSettings();
     if (name === 'about') loadInfo();
   }
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
-  /* ---------- Wi-Fi 扫描 ---------- */
-  function renderWifi(d) {
+  /* ================= 顶部状态栏：CPU / 内存 / 运行时间 ================= */
+  function fmtUptime(sec) {
+    sec = Math.max(0, sec | 0);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (h > 0) return h + 'h ' + m + 'm';
+    if (m > 0) return m + 'm ' + s + 's';
+    return s + 's';
+  }
+  function setMeterBar(el, pct) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    el.style.width = p + '%';
+    el.className = p >= 80 ? 'hi' : (p >= 50 ? 'mid' : 'lo');
+  }
+  async function pollSys() {
+    try {
+      const r = await fetch('/api/sysinfo', { cache: 'no-store' });
+      if (!r.ok) throw new Error('http');
+      const d = await r.json();
+      $('cpu-val').textContent = d.cpu + '%';
+      $('mem-val').textContent = d.mem_used + '%';
+      $('up-val').textContent = fmtUptime(d.uptime);
+      setMeterBar($('cpu-bar'), d.cpu);
+      setMeterBar($('mem-bar'), d.mem_used);
+      $('sysbar').classList.remove('offline');
+    } catch (e) {
+      $('sysbar').classList.add('offline');
+    }
+  }
+
+  /* ================= Wi-Fi 扫描 ================= */
+  function updateWifiStatus() {
+    const status = $('scan-status');
+    const btn = $('btn-scan');
+    const stopBtn = $('btn-scan-stop');
+    if (wifiOffline) {
+      status.textContent = t('scan.disconnected');
+      return;
+    }
+    const running = !!(wifiData && wifiData.running);
+    stopBtn.hidden = !running;
+    btn.disabled = running;
+    if (running) status.textContent = t('scan.running');
+    else status.textContent = (wifiData && wifiData.done) ? t('scan.done') : t('scan.idle');
+  }
+  function renderWifi() {
+    const d = wifiData;
+    const tb = $('tb-wifi');
+    if (!d) {
+      tb.innerHTML = '<tr><td colspan="6" class="empty">' + esc(t('scan.empty')) + '</td></tr>';
+      updateWifiStatus();
+      return;
+    }
     const aps = d.aps || [];
-    let n24 = 0, n5 = 0, rows = '';
+    let n24 = 0, n5 = 0, best = null;
     for (const a of aps) {
       if (a.band === '5g') n5++; else n24++;
-      rows += '<tr>' +
-        '<td class="ssid">' + (a.ssid ? esc(a.ssid) : '<i style="color:#8a8a8a">(隐藏)</i>') + '</td>' +
-        '<td>' + esc(a.bssid) + '</td>' +
+      if (!best || a.rssi > best.rssi) best = a;
+    }
+    $('n24').textContent = n24;
+    $('n5').textContent = n5;
+    $('nt').textContent = aps.length;
+    $('nbest').textContent = best ? (best.rssi + ' dBm') : '–';
+
+    const q = $('wifi-q').value.trim().toLowerCase();
+    const band = $('wifi-band').value;
+    const sort = $('wifi-sort').value;
+    const rows = aps.filter(a => {
+      if (band !== 'all' && a.band !== band) return false;
+      if (!q) return true;
+      return (a.ssid || '').toLowerCase().includes(q) ||
+        (a.bssid || '').includes(q) ||
+        (a.auth || '').toLowerCase().includes(q);
+    });
+    if (sort === 'rssi') rows.sort((x, y) => y.rssi - x.rssi);
+    else if (sort === 'ch') rows.sort((x, y) => (x.band === y.band ? x.ch - y.ch : (x.band < y.band ? -1 : 1)));
+    else rows.sort((x, y) => (x.ssid || '\uffff').localeCompare(y.ssid || '\uffff'));
+
+    let html = '';
+    for (const a of rows) {
+      html += '<tr>' +
+        '<td class="ssid">' + (a.ssid ? esc(a.ssid) : '<i class="dim">' + esc(t('scan.hidden')) + '</i>') + '</td>' +
+        '<td class="mono">' + esc(a.bssid) + '</td>' +
         '<td>' + a.ch + '</td>' +
         '<td><span class="band ' + (a.band === '5g' ? 'b5' : 'b24') + '">' + esc(a.band) + '</span></td>' +
         '<td class="' + rssiClass(a.rssi) + '">' + a.rssi + ' dBm</td>' +
         '<td><span class="auth ' + authClass(a) + '">' + esc(a.auth) + '</span></td></tr>';
     }
-    $('n24').textContent = n24;
-    $('n5').textContent = n5;
-    $('nt').textContent = aps.length;
-    $('tb-wifi').innerHTML = rows || '<tr><td colspan="6" class="empty">暂无数据，点击“扫描 Wi-Fi”</td></tr>';
-    $('btn-scan').disabled = !!d.running;
-    if (d.running) $('scan-status').textContent = '扫描中…（切 5 GHz 时热点会短暂断开）';
-    else $('scan-status').textContent = d.done ? '扫描完成' : '就绪';
+    tb.innerHTML = html || '<tr><td colspan="6" class="empty">' + esc(aps.length ? t('scan.nomatch') : t('scan.empty')) + '</td></tr>';
+    updateWifiStatus();
   }
   async function pollWifi() {
     try {
-      const r = await fetch('/api/results', {cache: 'no-store'});
-      renderWifi(await r.json());
+      const r = await fetch('/api/results', { cache: 'no-store' });
+      if (!r.ok) throw new Error('http');
+      const j = await r.json();
+      const s = JSON.stringify(j);
+      if (wifiOffline || !wifiData || s !== JSON.stringify(wifiData)) {
+        wifiOffline = false;
+        wifiData = j;
+        renderWifi();
+      } else {
+        updateWifiStatus();
+      }
     } catch (e) {
-      $('scan-status').textContent = '热点切换中，正在重连…';
+      wifiOffline = true;
+      updateWifiStatus();
     }
   }
   $('btn-scan').addEventListener('click', async () => {
     $('btn-scan').disabled = true;
-    $('scan-status').textContent = '正在启动扫描…';
-    try { await fetch('/api/scan', {method: 'POST'}); } catch (e) {}
+    $('scan-status').textContent = t('scan.starting');
+    try {
+      const r = await fetch('/api/scan', { method: 'POST' });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok && d && d.err && d.err !== 'already running') {
+        $('scan-status').textContent = t('scan.fail') + d.err;
+        return;
+      }
+    } catch (e) { /* 热点可能被 5G 扫描打断，后面 poll 会重连 */ }
     pollWifi();
   });
+  $('btn-scan-stop').addEventListener('click', async () => {
+    $('btn-scan-stop').disabled = true;
+    try { await fetch('/api/scan/stop', { method: 'POST' }); } catch (e) {}
+    $('btn-scan-stop').disabled = false;
+    setTimeout(pollWifi, 250);
+  });
+  $('wifi-q').addEventListener('input', renderWifi);
+  $('wifi-band').addEventListener('change', renderWifi);
+  $('wifi-sort').addEventListener('change', renderWifi);
 
-  /* ---------- BLE 扫描 ---------- */
-  function renderBle(d) {
-    const devs = d.devs || [];
-    let rows = '';
-    for (const x of devs) {
-      const type = x.type === 1 ? '随机' : (x.type === 0 ? '公共' : x.type);
-      rows += '<tr>' +
-        '<td class="ssid">' + (x.name ? esc(x.name) : '<i style="color:#8a8a8a">(无名称)</i>') + '</td>' +
-        '<td>' + esc(x.addr) + '</td>' +
-        '<td>' + type + '</td>' +
+  /* ================= BLE 扫描 ================= */
+  function updateBleStatus() {
+    const status = $('ble-status');
+    const btn = $('btn-ble');
+    const stopBtn = $('btn-ble-stop');
+    if (bleOffline) { status.textContent = t('scan.disconnected'); return; }
+    const running = !!(bleData && bleData.running);
+    stopBtn.hidden = !running;
+    btn.disabled = running;
+    if (running) status.textContent = t('ble.running');
+    else status.textContent = (bleData && bleData.done) ? t('ble.done') : t('ble.idle');
+  }
+  function renderBle() {
+    const d = bleData;
+    const tb = $('tb-ble');
+    if (!d) {
+      tb.innerHTML = '<tr><td colspan="4" class="empty">' + esc(t('ble.empty')) + '</td></tr>';
+      updateBleStatus();
+      return;
+    }
+    const devs = (d.devs || []).slice().sort((a, b) => b.rssi - a.rssi);
+    $('nble').textContent = devs.length;
+    const q = $('ble-q').value.trim().toLowerCase();
+    const rows = devs.filter(x => !q || (x.name || '').toLowerCase().includes(q) || (x.addr || '').includes(q));
+    let html = '';
+    for (const x of rows) {
+      const type = x.type === 1 ? t('ble.random') : (x.type === 0 ? t('ble.public') : x.type);
+      html += '<tr>' +
+        '<td class="ssid">' + (x.name ? esc(x.name) : '<i class="dim">' + esc(t('ble.noname')) + '</i>') + '</td>' +
+        '<td class="mono">' + esc(x.addr) + '</td>' +
+        '<td>' + esc(type) + '</td>' +
         '<td class="' + rssiClass(x.rssi) + '">' + x.rssi + ' dBm</td></tr>';
     }
-    $('nble').textContent = devs.length;
-    $('tb-ble').innerHTML = rows || '<tr><td colspan="4" class="empty">暂无数据，点击“扫描 BLE 设备”</td></tr>';
-    $('btn-ble').disabled = !!d.running;
-    $('ble-status').textContent = d.running ? '扫描中…' : (d.done ? '扫描完成' : '就绪');
+    tb.innerHTML = html || '<tr><td colspan="4" class="empty">' + esc((d.devs && d.devs.length) ? t('ble.nomatch') : t('ble.empty')) + '</td></tr>';
+    updateBleStatus();
   }
   async function pollBle() {
     try {
-      const r = await fetch('/api/ble/results', {cache: 'no-store'});
-      renderBle(await r.json());
-    } catch (e) {}
+      const r = await fetch('/api/ble/results', { cache: 'no-store' });
+      if (!r.ok) throw new Error('http');
+      const j = await r.json();
+      const s = JSON.stringify(j);
+      if (bleOffline || !bleData || s !== JSON.stringify(bleData)) {
+        bleOffline = false;
+        bleData = j;
+        renderBle();
+      } else {
+        updateBleStatus();
+      }
+    } catch (e) {
+      bleOffline = true;
+      updateBleStatus();
+    }
   }
   $('btn-ble').addEventListener('click', async () => {
     $('btn-ble').disabled = true;
-    $('ble-status').textContent = '正在启动扫描…';
-    try { await fetch('/api/ble/scan', {method: 'POST'}); } catch (e) {}
+    $('ble-status').textContent = t('ble.starting');
+    try {
+      const r = await fetch('/api/ble/scan', { method: 'POST' });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok && d && d.err && d.err !== 'already running') {
+        $('ble-status').textContent = t('ble.fail') + d.err;
+        return;
+      }
+    } catch (e) {}
     pollBle();
   });
+  $('btn-ble-stop').addEventListener('click', async () => {
+    $('btn-ble-stop').disabled = true;
+    try { await fetch('/api/ble/stop', { method: 'POST' }); } catch (e) {}
+    $('btn-ble-stop').disabled = false;
+    setTimeout(pollBle, 250);
+  });
+  $('ble-q').addEventListener('input', renderBle);
 
-  /* ---------- 设置 ---------- */
-  const form = $('settings-form');
+  /* ================= 设置 ================= */
+  for (let i = 1; i <= 13; i++) {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = String(i);
+    form.ap_channel.appendChild(o);
+  }
+
+  function setRefresh(ms) {
+    ms = Math.max(500, Math.min(5000, Number(ms) || 1000));
+    refreshMs = ms;
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (tab === 'scan') pollWifi();
+      else if (tab === 'ble') pollBle();
+    }, refreshMs);
+  }
+
+  function fillForm(s) {
+    form.ap_ssid.value = s.ap_ssid || '';
+    form.ap_pass.value = s.ap_pass || '';
+    form.ap_auth.value = s.ap_auth || 'wpa2_wpa3';
+    form.ap_channel.value = String(s.ap_channel || 6);
+    form.ap_max_conn.value = s.ap_max_conn || 2;
+    form.ap_hidden.checked = !!s.ap_hidden;
+    form.scan_active.checked = !!s.scan_active;
+    form.scan_show_hidden.checked = !!s.scan_show_hidden;
+    form.scan_min_ms.value = s.scan_min_ms || 40;
+    form.scan_max_ms.value = s.scan_max_ms || 120;
+    form.ble_scan_sec.value = s.ble_scan_sec || 8;
+    form.ui_lang.value = s.ui_lang || 'zh';
+    form.ui_refresh_ms.value = s.ui_refresh_ms || 1000;
+  }
+
   async function loadSettings() {
     try {
-      const r = await fetch('/api/settings', {cache: 'no-store'});
+      const r = await fetch('/api/settings', { cache: 'no-store' });
       const s = await r.json();
-      form.ap_ssid.value = s.ap_ssid || '';
-      form.ap_pass.value = s.ap_pass || '';
-      form.ap_channel.value = s.ap_channel;
-      form.ble_scan_sec.value = s.ble_scan_sec;
-      form.ap_auth.value = s.ap_auth || 'wpa2_wpa3';
+      fillForm(s);
+      const newLang = I18N[s.ui_lang] ? s.ui_lang : 'zh';
+      const langChanged = newLang !== lang;
+      lang = newLang;
+      if (langChanged) applyI18n();
+      setRefresh(Number(s.ui_refresh_ms) || 1000);
     } catch (e) {
-      $('set-status').textContent = '读取设置失败';
+      $('set-status').textContent = t('set.read_fail');
     }
   }
+
+  function buildFormBody() {
+    const p = new URLSearchParams();
+    p.set('ap_ssid', form.ap_ssid.value.trim());
+    p.set('ap_pass', form.ap_pass.value);
+    p.set('ap_auth', form.ap_auth.value);
+    p.set('ap_channel', form.ap_channel.value);
+    p.set('ap_max_conn', form.ap_max_conn.value);
+    p.set('ap_hidden', form.ap_hidden.checked ? '1' : '0');
+    p.set('scan_active', form.scan_active.checked ? '1' : '0');
+    p.set('scan_show_hidden', form.scan_show_hidden.checked ? '1' : '0');
+    p.set('scan_min_ms', form.scan_min_ms.value);
+    p.set('scan_max_ms', form.scan_max_ms.value);
+    p.set('ble_scan_sec', form.ble_scan_sec.value);
+    p.set('ui_lang', form.ui_lang.value);
+    p.set('ui_refresh_ms', form.ui_refresh_ms.value);
+    return p.toString();
+  }
+
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
-    $('set-status').textContent = '保存中…';
-    const body = new URLSearchParams(new FormData(form)).toString();
+    if (!form.reportValidity()) return;
+    if (Number(form.scan_max_ms.value) < Number(form.scan_min_ms.value)) {
+      form.scan_max_ms.setCustomValidity(t('set.scan_max'));
+      form.scan_max_ms.reportValidity();
+      return;
+    }
+    form.scan_max_ms.setCustomValidity('');
+    $('set-status').textContent = t('set.saving');
     try {
       const r = await fetch('/api/settings', {
         method: 'POST',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: buildFormBody()
       });
       const d = await r.json();
-      $('set-status').textContent = d.ok ? '已保存（重启后生效）' : ('保存失败：' + (d.err || ''));
+      if (d.ok) {
+        const newLang = form.ui_lang.value;
+        if (I18N[newLang]) lang = newLang;
+        applyI18n();
+        setRefresh(Number(form.ui_refresh_ms.value) || 1000);
+        $('set-status').textContent = t('set.saved');
+      } else {
+        $('set-status').textContent = t('set.fail') + (d.err || '');
+      }
     } catch (e) {
-      $('set-status').textContent = '保存失败：连接错误';
+      $('set-status').textContent = t('set.conn_fail');
     }
   });
-  $('btn-defaults').addEventListener('click', () => {
-    form.ap_ssid.value = '';
-    form.ap_pass.value = 'chimera1234';
-    form.ap_channel.value = '6';
-    form.ble_scan_sec.value = '8';
-    form.ap_auth.value = 'wpa2_wpa3';
-    $('set-status').textContent = '已填入默认值，点击“保存设置”后生效';
+
+  form.ui_lang.addEventListener('change', () => {
+    if (I18N[form.ui_lang.value]) {
+      lang = form.ui_lang.value;
+      applyI18n();
+    }
   });
 
-  /* ---------- 关于 ---------- */
+  form.addEventListener('input', () => { form.scan_max_ms.setCustomValidity(''); });
+
+  $('btn-reset').addEventListener('click', async () => {
+    if (!confirm(t('set.reset.confirm'))) return;
+    $('set-status').textContent = t('set.saving');
+    try {
+      const r = await fetch('/api/settings/reset', { method: 'POST' });
+      const d = await r.json();
+      if (d.ok) {
+        await loadSettings();
+        applyI18n();
+        $('set-status').textContent = t('set.saved');
+      } else {
+        $('set-status').textContent = t('set.fail') + (d.err || '');
+      }
+    } catch (e) {
+      $('set-status').textContent = t('set.conn_fail');
+    }
+  });
+
+  $('btn-reboot').addEventListener('click', async () => {
+    if (!confirm(t('set.reboot.confirm'))) return;
+    try { await fetch('/api/reboot', { method: 'POST' }); } catch (e) {}
+    $('set-status').textContent = t('set.reboot.sent');
+  });
+
+  /* ================= 关于 ================= */
   async function loadInfo() {
     try {
-      const r = await fetch('/api/info', {cache: 'no-store'});
-      const d = await r.json();
-      let rows = '' +
-        '<tr><td style="color:#8a8a8a">名称</td><td>' + esc(d.name) + '</td></tr>' +
-        '<tr><td style="color:#8a8a8a">版本</td><td>' + esc(d.version) + '</td></tr>' +
-        '<tr><td style="color:#8a8a8a">芯片</td><td>' + esc(d.target) + '</td></tr>' +
-        '<tr><td style="color:#8a8a8a">STA MAC</td><td>' + esc(d.mac) + '</td></tr>' +
-        '<tr><td style="color:#8a8a8a">空闲堆内存</td><td>' + d.free_heap + ' B</td></tr>';
-      for (const t of (d.tools || [])) {
-        rows += '<tr><td style="color:#8a8a8a">工具</td><td>' + esc(t.name) + ' — ' + esc(t.summary) + '</td></tr>';
-      }
-      $('tb-info').innerHTML = rows;
+      const r = await fetch('/api/info', { cache: 'no-store' });
+      infoData = await r.json();
+      renderInfo();
     } catch (e) {
-      $('tb-info').innerHTML = '<tr><td class="empty">加载失败</td></tr>';
+      infoData = null;
+      $('tb-info').innerHTML = '<tr><td class="empty">' + esc(t('about.read_fail')) + '</td></tr>';
     }
   }
+  function renderInfo() {
+    const d = infoData;
+    if (!d) return;
+    const rows = [
+      ['about.name', d.name],
+      ['about.version', d.version],
+      ['about.chip', d.target + ' rev ' + d.chip_rev + ' · ' + d.cores + ' core'],
+      ['about.idf', d.idf],
+      ['about.mac_sta', d.mac],
+      ['about.mac_ap', d.ap_mac],
+      ['about.ap_ssid', d.ap_ssid],
+      ['about.ap_auth', d.ap_auth],
+      ['about.free_heap', d.free_heap + ' B'],
+      ['about.min_heap', d.min_heap + ' B'],
+      ['about.largest', d.largest + ' B'],
+      ['about.tasks', d.tasks],
+      ['about.uptime', fmtUptime(d.uptime)]
+    ];
+    let html = '';
+    for (const [k, v] of rows) html += '<tr><th>' + esc(t(k)) + '</th><td>' + esc(v) + '</td></tr>';
+    for (const tool of (d.tools || [])) {
+      html += '<tr><th>' + esc(t('about.tools')) + '</th><td><code>' + esc(tool.name) + '</code> — ' + esc(tool.summary) + '</td></tr>';
+    }
+    $('tb-info').innerHTML = html;
+  }
 
-  /* ---------- 启动 ---------- */
+  /* ================= 启动 ================= */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      pollSys();
+      if (tab === 'scan') pollWifi();
+      else if (tab === 'ble') pollBle();
+    }
+  });
+
   showTab(location.hash.slice(1) || 'scan');
-  pollWifi();
-  pollBle();
+  loadSettings();
+  pollSys();
+  setRefresh(1000);
   setInterval(() => {
-    if (!$('page-scan').hidden) pollWifi();
-    if (!$('page-ble').hidden) pollBle();
-  }, 1000);
+    if (document.visibilityState === 'visible') pollSys();
+  }, 2000);
 })();

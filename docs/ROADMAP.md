@@ -22,7 +22,8 @@
 - [x] `ble.scan`：NimBLE 被动扫描（BLE 5，时长可在设置里调，结果缓存 + `EVT:ble.scan.dev` 事件）
 - [x] 串口 CLI（`run wifi.scan` / `run ble.scan` 等命令）
 - [x] 最小 WebUI（参考 Deauther Web Interface 布局：扫描 / 蓝牙 / 设置 / 关于；`esp_http_server` + SoftAP）
-- [x] 设置持久化（NVS：AP 名称/密码/信道、BLE 扫描时长，重启生效）
+- [x] 全能 WebUI（v0.2.0，2026-12-29）：顶部 CPU/内存/运行时间状态栏（`sysmon`）、搜索/筛选/排序与停止扫描、13 项 NVS 详细设置、zh/en/ja 多语言默认中文、`/api/sysinfo` `/api/scan/stop` `/api/ble/stop` `/api/settings/reset` `/api/reboot`
+- [x] 设置持久化（NVS：AP 名称/密码/加密/信道/最大连接数/隐藏、扫描主动被动/驻留/隐藏 SSID、BLE 时长、界面语言、刷新间隔）
 - [ ] 简易终端 TUI（对应 M5SHARK 的终端风格）
 
 **验收**：在窗边能同时列出 2.4G 与 5G 的 AP，含 band / channel / BSSID / SSID / RSSI。

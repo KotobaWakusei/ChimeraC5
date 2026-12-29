@@ -123,7 +123,7 @@ bool radio_core_is_ready(void)
 }
 
 esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t channel,
-                              radio_ap_auth_t auth)
+                              radio_ap_auth_t auth, uint8_t max_conn, bool hidden)
 {
     if (!s_ready) {
         return ESP_ERR_INVALID_STATE;
@@ -167,7 +167,8 @@ esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t ch
     ap_cfg.ap.ssid_len = (uint8_t)strlen((char *)ap_cfg.ap.ssid);
     snprintf((char *)ap_cfg.ap.password, sizeof(ap_cfg.ap.password), "%s", password);
     ap_cfg.ap.channel = channel;
-    ap_cfg.ap.max_connection = 2;
+    ap_cfg.ap.max_connection = (max_conn >= 1 && max_conn <= 4) ? max_conn : 2;
+    ap_cfg.ap.ssid_hidden = hidden ? 1 : 0;
     ap_cfg.ap.authmode = ap_auth;
     /* WPA3-Personal 必须开启 PMF；WPA2/WPA3 过渡模式允许无 PMF 的旧客户端接入 */
     ap_cfg.ap.pmf_cfg.capable = (ap_auth != WIFI_AUTH_OPEN);

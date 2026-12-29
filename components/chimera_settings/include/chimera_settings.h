@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -10,14 +11,30 @@ extern "C" {
 
 /*
  * 持久化设置（NVS namespace "chimera"），仿 Deauther 的 settings 页：
- * 保存后掉电不丢，重启生效。
+ * 保存后掉电不丢，重启生效（UI 语言 / 刷新间隔保存后立即生效）。
+ * 所有字段在 load 时都会做范围校验，不合法的字段回退默认值。
  */
 typedef struct {
-    char     ap_ssid[33];   /* 空字符串 = 自动使用 "ChimeraC5-<MAC 后两字节>" */
-    char     ap_pass[65];   /* 8-63 字符，WPA2 / WPA2+WPA3 / WPA3-PSK */
-    uint8_t  ap_channel;    /* 1-13 */
-    uint16_t ble_scan_sec;  /* BLE 被动扫描时长（秒），2-60 */
-    char     ap_auth[16];   /* open / wpa2 / wpa2_wpa3 / wpa3 */
+    /* --- SoftAP 热点 --- */
+    char     ap_ssid[33];      /* 空字符串 = 自动使用 "ChimeraC5-<MAC 后两字节>" */
+    char     ap_pass[65];      /* 8-63 字符，WPA2 / WPA2+WPA3 / WPA3-PSK */
+    char     ap_auth[16];      /* open / wpa2 / wpa2_wpa3 / wpa3 */
+    uint8_t  ap_channel;       /* 1-13 */
+    uint8_t  ap_max_conn;      /* 1-4，默认 2 */
+    uint8_t  ap_hidden;        /* 0/1，隐藏 SSID */
+
+    /* --- Wi-Fi 扫描 --- */
+    uint8_t  scan_active;      /* 1=主动扫描（发 Probe Request），0=被动监听 */
+    uint8_t  scan_show_hidden; /* 0/1，扫描时是否报告隐藏 SSID */
+    uint16_t scan_min_ms;      /* 每信道最短驻留（ms），20-500 */
+    uint16_t scan_max_ms;      /* 每信道最长驻留（ms），40-1000，且 >= scan_min_ms */
+
+    /* --- BLE 扫描 --- */
+    uint16_t ble_scan_sec;     /* BLE 被动扫描时长（秒），2-60 */
+
+    /* --- WebUI 界面 --- */
+    char     ui_lang[8];       /* zh / en / ja，默认 zh */
+    uint16_t ui_refresh_ms;    /* 页面轮询刷新间隔（ms），500-5000 */
 } chimera_settings_t;
 
 void chimera_settings_defaults(chimera_settings_t *s);
