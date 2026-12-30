@@ -128,6 +128,17 @@ static void stats_flush(uint32_t *ok, uint32_t *fail)
     portEXIT_CRITICAL(&s_lock);
 }
 
+static void stats_print(void)
+{
+    uint32_t sent_total, failed_total;
+    portENTER_CRITICAL(&s_lock);
+    sent_total = s_st.sent;
+    failed_total = s_st.failed;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:probeflood.stat:{\"sent\":%lu,\"failed\":%lu}\n",
+           (unsigned long)sent_total, (unsigned long)failed_total);
+}
+
 static void probeflood_task(void *arg)
 {
     (void)arg;
@@ -147,6 +158,9 @@ static void probeflood_task(void *arg)
     int idx = 0;
     const int64_t interval_us = (int64_t)s_interval_ms * 1000LL;
     uint32_t ok = 0, fail = 0;
+    int consecutive_fail = 0;
+    bool any_ok = false;
+    esp_err_t fatal_err = ESP_OK;
 
     int64_t start_us = esp_timer_get_time();
     int64_t end_us = s_secs ? (start_us + (int64_t)s_secs * 1000000LL) : 0;
@@ -170,12 +184,20 @@ static void probeflood_task(void *arg)
         err = esp_wifi_80211_tx(WIFI_IF_AP, frame, (int)len, true);
         if (err == ESP_OK) {
             ok++;
+            any_ok = true;
+            consecutive_fail = 0;
         } else {
             fail++;
+            consecutive_fail++;
+            if (!any_ok && (err == ESP_ERR_INVALID_ARG || consecutive_fail >= 2)) {
+                fatal_err = err;
+                break;
+            }
         }
         int64_t now = esp_timer_get_time();
         if (now >= next_stat_us) {
             stats_flush(&ok, &fail);
+            stats_print();
             next_stat_us = now + 1000000LL;
         }
         /* 固定节拍：间隔从上一次计划时刻累加；超时则从现在重新排，不补发积压帧 */
@@ -190,6 +212,11 @@ static void probeflood_task(void *arg)
     }
 
     stats_flush(&ok, &fail);
+    if (fatal_err != ESP_OK) {
+        ESP_LOGE(TAG, "raw Probe Request TX rejected by driver (%s) - aborting", esp_err_to_name(fatal_err));
+        printf("EVT:probeflood.unsupported:{\"err\":\"%s\"}\n", esp_err_to_name(fatal_err));
+    }
+    stats_print();
     bool cancelled = s_cancel;
     (void)radio_core_restore_default_ap();
 

@@ -63,6 +63,16 @@ static bool wait_flag(volatile bool *flag, bool want, uint32_t timeout_ms)
     return *flag == want;
 }
 
+static void extra_stats_print(int mode, const char *owner)
+{
+    mod_ble_extra_status_t snap;
+    portENTER_CRITICAL(&s_lock);
+    snap = s_st[mode];
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:%s.stat:{\"sent\":%lu,\"errors\":%lu,\"events\":%lu}\n", owner,
+           (unsigned long)snap.sent, (unsigned long)snap.errors, (unsigned long)snap.events);
+}
+
 void mod_ble_extra_configure(mod_ble_extra_mode_t mode, uint16_t secs)
 {
     if ((int)mode < 0 || mode >= MOD_BLE_EXTRA_MODE_COUNT) {
@@ -458,6 +468,7 @@ static void extra_task(void *arg)
 finish:
     {
         bool cancelled = s_cancel;
+        extra_stats_print(mode, owner);
         portENTER_CRITICAL(&s_lock);
         s_st[mode].running = false;
         s_st[mode].done = true;
@@ -476,6 +487,7 @@ finish:
     return;
 
 fail:
+    extra_stats_print(mode, owner);
     portENTER_CRITICAL(&s_lock);
     s_st[mode].running = false;
     s_st[mode].done = true;

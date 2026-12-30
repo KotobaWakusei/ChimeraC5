@@ -104,6 +104,17 @@ static void stats_flush(uint32_t *ok, uint32_t *fail, int8_t *last_err)
     portEXIT_CRITICAL(&s_lock);
 }
 
+static void stats_print(void)
+{
+    uint32_t sent_total, failed_total;
+    portENTER_CRITICAL(&s_lock);
+    sent_total = s_st.sent;
+    failed_total = s_st.failed;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:deauth.stat:{\"sent\":%lu,\"failed\":%lu}\n",
+           (unsigned long)sent_total, (unsigned long)failed_total);
+}
+
 static void deauth_task(void *arg)
 {
     (void)arg;
@@ -135,12 +146,18 @@ static void deauth_task(void *arg)
     uint32_t ok = 0, fail = 0;
     int8_t last_err = 0;
     bool logged_err = false;
+    bool any_ok = false;
+    int zero_rounds = 0;
+    esp_err_t fatal_err = ESP_OK;
 
     while (!s_cancel && band_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        int round_ok = 0;
         for (int i = 0; i < burst; i++) {
             err = esp_wifi_80211_tx(WIFI_IF_AP, frame, sizeof(frame), true);
             if (err == ESP_OK) {
                 ok++;
+                round_ok++;
+                any_ok = true;
             } else {
                 fail++;
                 last_err = (int8_t)err;
@@ -151,17 +168,26 @@ static void deauth_task(void *arg)
                 }
             }
         }
+        /*
+         * 快速失败（实机发现）：ESP32-C5 的官方 libnet80211 把 0xC0 Deauth 判为
+         * "unsupport frame type: 0c0" 并返回 ESP_ERR_INVALID_ARG。旧实现会在整个
+         * 时长内每秒重试约 200 次、刷满串口错误日志却永远 sent=0。只要从未成功过
+         * 且整轮失败（INVALID_ARG 立即判死；其他错误连续两轮），就中止并如实上报。
+         * 使用 tools/patch_c5_tx.py 打过补丁的库后，同一帧会被接受（实机 v0.10.1 验证）。
+         */
+        if (round_ok == 0 && !any_ok) {
+            if (err == ESP_ERR_INVALID_ARG || ++zero_rounds >= 2) {
+                fatal_err = err;
+                break;
+            }
+        } else {
+            zero_rounds = 0;
+        }
         int64_t now = esp_timer_get_time();
         if (now >= next_stat_us) {
             stats_flush(&ok, &fail, &last_err);
-            uint32_t sent_total, failed_total;
-            portENTER_CRITICAL(&s_lock);
-            sent_total = s_st.sent;
-            failed_total = s_st.failed;
-            portEXIT_CRITICAL(&s_lock);
             next_stat_us = now + 1000000LL;
-            printf("EVT:deauth.stat:{\"sent\":%lu,\"failed\":%lu}\n",
-                   (unsigned long)sent_total, (unsigned long)failed_total);
+            stats_print();
         }
         /* 固定节拍：下一轮在 interval 后；若本轮发送已经超时，则从现在重新计时，不追帧突发 */
         now = esp_timer_get_time();
@@ -176,6 +202,12 @@ static void deauth_task(void *arg)
     }
 
     stats_flush(&ok, &fail, &last_err);
+    if (fatal_err != ESP_OK) {
+        ESP_LOGE(TAG, "raw Deauth TX rejected by driver (%s) - aborting instead of retry storm",
+                 esp_err_to_name(fatal_err));
+        printf("EVT:deauth.unsupported:{\"err\":\"%s\"}\n", esp_err_to_name(fatal_err));
+    }
+    stats_print();
 
     bool cancelled = s_cancel;
     /* 恢复默认 SoftAP（切回 2.4G + 设置里的 AP 信道） */

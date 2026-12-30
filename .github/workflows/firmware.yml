@@ -21,6 +21,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Enable C5 deauth raw TX (build-time libnet80211.a patch, authorized research)
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          python tools/patch_c5_tx.py
       - name: Build firmware (ESP32-C5)
         shell: bash
         run: |

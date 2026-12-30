@@ -24,7 +24,7 @@ import threading
 import time
 
 APP_NAME = "ChimeraC5 Control"
-APP_VER = "1.6.0"
+APP_VER = "1.6.1"
 BAUD = 115200
 
 TOOL_LABEL = {
@@ -1585,16 +1585,18 @@ class App:
         if tool not in TOOL_LABEL:
             return
         ui = self.tool_ui.get(tool)
-        if state in ("done", "cancelled"):
+        if state in ("done", "cancelled", "error"):
             self.tools_running.discard(tool)
             if ui:
                 if state == "done":
                     txt = "已完成"
                     if tool == "wifi.eapol" and self.m_labels["m2"].cget("fg") == self.C["good"]:
                         txt += " · 握手完整 (M1+M2)"
+                elif state == "error":
+                    txt = "出错（驱动拒绝或初始化失败）"
                 else:
                     txt = "已取消"
-                ui["st"].configure(text=txt, foreground=self.C["good"])
+                ui["st"].configure(text=txt, foreground=self.C["bad"] if state == "error" else self.C["good"])
             self._refresh_all_buttons()
         elif state == "running":
             self.tools_running.add(tool)

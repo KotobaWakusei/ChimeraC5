@@ -220,6 +220,15 @@ static void spam_task(void *arg)
         (void)ble_gap_adv_stop();
     }
     bool cancelled = s_cancel;
+    {
+        uint32_t sent_total, errors_total;
+        portENTER_CRITICAL(&s_lock);
+        sent_total = s_st.sent;
+        errors_total = s_st.errors;
+        portEXIT_CRITICAL(&s_lock);
+        printf("EVT:ble.spam.stat:{\"sent\":%lu,\"errors\":%lu}\n",
+               (unsigned long)sent_total, (unsigned long)errors_total);
+    }
     /* 先在本任务清 cancel/状态，再释放 busy；旧任务不会在释放 busy 后覆盖新任务的状态 */
     portENTER_CRITICAL(&s_lock);
     s_st.running = false;

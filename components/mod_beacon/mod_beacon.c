@@ -148,6 +148,17 @@ static void stats_flush(uint32_t *ok, uint32_t *fail)
     portEXIT_CRITICAL(&s_lock);
 }
 
+static void stats_print(void)
+{
+    uint32_t sent_total, failed_total;
+    portENTER_CRITICAL(&s_lock);
+    sent_total = s_st.sent;
+    failed_total = s_st.failed;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:beacon.stat:{\"sent\":%lu,\"failed\":%lu}\n",
+           (unsigned long)sent_total, (unsigned long)failed_total);
+}
+
 static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, uint8_t ssid_len,
                            uint8_t channel, uint16_t seq)
 {
@@ -210,6 +221,9 @@ static void beacon_task(void *arg)
     uint32_t ok = 0, fail = 0;
     int preset_next = 0;
     int slot_idx = 0;
+    int consecutive_fail = 0;
+    bool any_ok = false;
+    esp_err_t fatal_err = ESP_OK;
 
     for (int i = 0; i < BEACON_POOL_SIZE; i++) {
         s_pool[i].used = false;
@@ -237,8 +251,18 @@ static void beacon_task(void *arg)
         err = esp_wifi_80211_tx(WIFI_IF_AP, frame, (int)len, true);
         if (err == ESP_OK) {
             ok++;
+            any_ok = true;
+            consecutive_fail = 0;
         } else {
             fail++;
+            consecutive_fail++;
+            /* 快速失败：从未成功且驱动拒帧时立即停止，避免刷日志 */
+            if (!any_ok && (err == ESP_ERR_INVALID_ARG || consecutive_fail >= 2)) {
+                fatal_err = err;
+                /* 仍然更新槽位，然后退出循环 */
+                slot->sent++;
+                break;
+            }
         }
         slot->sent++;
         if (slot->sent >= BEACON_SLOT_TTL) {
@@ -253,6 +277,7 @@ static void beacon_task(void *arg)
         int64_t now = esp_timer_get_time();
         if (now >= next_stat_us) {
             stats_flush(&ok, &fail);
+            stats_print();
             next_stat_us = now + 1000000LL;
         }
         next_tx_us += interval_us;
@@ -266,6 +291,11 @@ static void beacon_task(void *arg)
     }
 
     stats_flush(&ok, &fail);
+    if (fatal_err != ESP_OK) {
+        ESP_LOGE(TAG, "raw Beacon TX rejected by driver (%s) - aborting", esp_err_to_name(fatal_err));
+        printf("EVT:beacon.unsupported:{\"err\":\"%s\"}\n", esp_err_to_name(fatal_err));
+    }
+    stats_print();
     bool cancelled = s_cancel;
     (void)radio_core_restore_default_ap();
 
