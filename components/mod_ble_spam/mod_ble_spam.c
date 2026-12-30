@@ -200,12 +200,18 @@ static void spam_task(void *arg)
             rc = ble_gap_adv_start(own_addr_type, NULL, BLE_HS_FOREVER, &adv, spam_gap_event, NULL);
             if (rc == 0) {
                 adv_on = true;
+                portENTER_CRITICAL(&s_lock);
                 s_st.sent++;
+                portEXIT_CRITICAL(&s_lock);
             } else {
+                portENTER_CRITICAL(&s_lock);
                 s_st.errors++;
+                portEXIT_CRITICAL(&s_lock);
             }
         } else {
+            portENTER_CRITICAL(&s_lock);
             s_st.errors++;
+            portEXIT_CRITICAL(&s_lock);
         }
         vTaskDelay(pdMS_TO_TICKS(spam_ms));
     }
@@ -213,23 +219,35 @@ static void spam_task(void *arg)
     if (adv_on) {
         (void)ble_gap_adv_stop();
     }
+    bool cancelled = s_cancel;
+    /* 先在本任务清 cancel/状态，再释放 busy；旧任务不会在释放 busy 后覆盖新任务的状态 */
+    portENTER_CRITICAL(&s_lock);
     s_st.running = false;
     s_st.done = true;
-    printf("EVT:task.state:{\"tool\":\"ble.spam\",\"state\":\"%s\"}\n",
-           s_cancel ? "cancelled" : "done");
-    chimera_radio_release("ble.spam");
-    s_busy = false;
     s_cancel = false;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:task.state:{\"tool\":\"ble.spam\",\"state\":\"%s\"}\n",
+           cancelled ? "cancelled" : "done");
+    chimera_radio_release("ble.spam");
+    portENTER_CRITICAL(&s_lock);
+    s_busy = false;
     s_task = NULL;
+    portEXIT_CRITICAL(&s_lock);
     vTaskDelete(NULL);
     return;
 
 fail:
+    portENTER_CRITICAL(&s_lock);
     s_st.running = false;
     s_st.done = true;
+    s_cancel = false;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:task.state:{\"tool\":\"ble.spam\",\"state\":\"error\"}\n");
     chimera_radio_release("ble.spam");
+    portENTER_CRITICAL(&s_lock);
     s_busy = false;
     s_task = NULL;
+    portEXIT_CRITICAL(&s_lock);
     vTaskDelete(NULL);
 }
 
@@ -260,9 +278,13 @@ static esp_err_t spam_run(int argc, char **argv)
         return ESP_ERR_INVALID_STATE;
     }
 
+    portENTER_CRITICAL(&s_lock);
+    if (s_busy) {
+        portEXIT_CRITICAL(&s_lock);
+        return ESP_ERR_INVALID_STATE;
+    }
     s_busy = true;
     s_cancel = false;
-    portENTER_CRITICAL(&s_lock);
     s_st.running = true;
     s_st.done = false;
     s_st.sent = 0;
@@ -270,8 +292,10 @@ static esp_err_t spam_run(int argc, char **argv)
     portEXIT_CRITICAL(&s_lock);
 
     if (xTaskCreate(spam_task, "ble_spam", SPAM_TASK_STACK, NULL, SPAM_TASK_PRIO, &s_task) != pdPASS) {
+        portENTER_CRITICAL(&s_lock);
         s_busy = false;
         s_st.running = false;
+        portEXIT_CRITICAL(&s_lock);
         chimera_radio_release("ble.spam");
         return ESP_ERR_NO_MEM;
     }

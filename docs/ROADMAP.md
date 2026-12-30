@@ -81,3 +81,4 @@
 **验收**：新增一块板子只需加一个 `boards/<id>.json` + 配置，CI 自动出固件。
 - [x] v0.8.1 重连修复：前端请求超时+防并发、断线恢复自动刷新并提示「已重新连接」、`online` 事件重拉；设置页 LED 亮度独立分组
 - [x] v0.9.0 对标 ESP32-DIV / nRFBox：新增 `wifi.spectrum`（2.4GHz 频谱柱状图）、`ble.jammer`（BLE 广播阻塞）、WebUI 扫描页频谱卡片、桌面 1.6.0；列出硬件外设类功能（Sub-GHz/IR/RFID/GPS/nRF24 Zigbee 等）无法在 C5 单板实现
+- [x] v0.10.0 攻击实现优化（`0.10.0-attackopt`）：deauth/authflood/probeflood/beacon 绝对时间固定节拍；统计批量加锁；修复 stop/start 竞争与同 owner claim 误释放；Beacon 24 槽位伪 AP 池（每身份 16 帧）；BLE connectflood 等断连回调、BLE drop 等连接回调并用 active 标志（修复 conn_handle=0）；Evil Portal 设 AP 信道与失败恢复。详见 `docs/USAGE.md` 4.4.4

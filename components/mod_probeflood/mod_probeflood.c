@@ -107,6 +107,27 @@ static size_t build_probe(uint8_t *f, const uint8_t *sa, const char *ssid, uint8
     return p;
 }
 
+/* 按绝对截止时间休眠（1000Hz tick，向上取整到 1ms） */
+static void delay_until_us(int64_t deadline_us)
+{
+    int64_t remain = deadline_us - esp_timer_get_time();
+    if (remain <= 0) {
+        return;
+    }
+    uint32_t ms = (uint32_t)((remain + 999) / 1000);
+    vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
+static void stats_flush(uint32_t *ok, uint32_t *fail)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_st.sent += *ok;
+    s_st.failed += *fail;
+    *ok = 0;
+    *fail = 0;
+    portEXIT_CRITICAL(&s_lock);
+}
+
 static void probeflood_task(void *arg)
 {
     (void)arg;
@@ -124,8 +145,13 @@ static void probeflood_task(void *arg)
     char ssid[33];
     uint8_t ssid_len = 0;
     int idx = 0;
+    const int64_t interval_us = (int64_t)s_interval_ms * 1000LL;
+    uint32_t ok = 0, fail = 0;
 
-    int64_t end_us = s_secs ? (esp_timer_get_time() + (int64_t)s_secs * 1000000LL) : 0;
+    int64_t start_us = esp_timer_get_time();
+    int64_t end_us = s_secs ? (start_us + (int64_t)s_secs * 1000000LL) : 0;
+    int64_t next_stat_us = start_us + 1000000LL;
+    int64_t next_tx_us = start_us;
 
     while (!s_cancel && ch_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
         if (s_mode == 1) {
@@ -143,23 +169,42 @@ static void probeflood_task(void *arg)
         size_t len = build_probe(frame, sa, ssid, ssid_len, s_channel);
         err = esp_wifi_80211_tx(WIFI_IF_AP, frame, (int)len, true);
         if (err == ESP_OK) {
-            s_st.sent++;
+            ok++;
         } else {
-            s_st.failed++;
+            fail++;
         }
-        vTaskDelay(pdMS_TO_TICKS(s_interval_ms > 0 ? s_interval_ms : 1));
+        int64_t now = esp_timer_get_time();
+        if (now >= next_stat_us) {
+            stats_flush(&ok, &fail);
+            next_stat_us = now + 1000000LL;
+        }
+        /* 固定节拍：间隔从上一次计划时刻累加；超时则从现在重新排，不补发积压帧 */
+        next_tx_us += interval_us;
+        if (next_tx_us <= now) {
+            next_tx_us = now + interval_us;
+        }
+        if (end_us != 0 && next_tx_us >= end_us) {
+            break;
+        }
+        delay_until_us(next_tx_us);
     }
 
+    stats_flush(&ok, &fail);
+    bool cancelled = s_cancel;
     (void)radio_core_restore_default_ap();
 
+    portENTER_CRITICAL(&s_lock);
     s_st.running = false;
     s_st.done = true;
-    printf("EVT:task.state:{\"tool\":\"wifi.probeflood\",\"state\":\"%s\"}\n",
-           s_cancel ? "cancelled" : "done");
-    chimera_radio_release("wifi.probeflood");
-    s_busy = false;
     s_cancel = false;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:task.state:{\"tool\":\"wifi.probeflood\",\"state\":\"%s\"}\n",
+           cancelled ? "cancelled" : "done");
+    chimera_radio_release("wifi.probeflood");
+    portENTER_CRITICAL(&s_lock);
+    s_busy = false;
     s_task = NULL;
+    portEXIT_CRITICAL(&s_lock);
     vTaskDelete(NULL);
 }
 
@@ -209,9 +254,13 @@ static esp_err_t probeflood_run(int argc, char **argv)
         return ESP_ERR_INVALID_STATE;
     }
 
+    portENTER_CRITICAL(&s_lock);
+    if (s_busy) {
+        portEXIT_CRITICAL(&s_lock);
+        return ESP_ERR_INVALID_STATE;
+    }
     s_busy = true;
     s_cancel = false;
-    portENTER_CRITICAL(&s_lock);
     s_st.running = true;
     s_st.done = false;
     s_st.sent = 0;
@@ -219,8 +268,10 @@ static esp_err_t probeflood_run(int argc, char **argv)
     portEXIT_CRITICAL(&s_lock);
 
     if (xTaskCreate(probeflood_task, "probeflood", PROBEFLOOD_TASK_STACK, NULL, PROBEFLOOD_TASK_PRIO, &s_task) != pdPASS) {
+        portENTER_CRITICAL(&s_lock);
         s_busy = false;
         s_st.running = false;
+        portEXIT_CRITICAL(&s_lock);
         chimera_radio_release("wifi.probeflood");
         return ESP_ERR_NO_MEM;
     }

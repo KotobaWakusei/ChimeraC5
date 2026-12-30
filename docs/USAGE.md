@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包，v0.8.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化，v0.10.0）
 
-> 适用版本：`0.2.0-webui`（commit 见仓库 main 分支）
+> 适用版本：`0.10.0-attackopt`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -103,8 +103,8 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 
 | 卡片 | 作用 | 参数 | 说明 |
 |---|---|---|---|
-| **Deauth 去认证** | 向目标 AP 发 Deauth 帧（强制客户端掉线） | 目标（下拉）、Client MAC（留空 = 广播）、秒数（0 = 持续） | 每 20ms 一组 4 帧（reason 7），状态显示已发送/失败帧数；结束自动恢复默认 AP |
-| **Beacon 泛洪** | 在指定信道大量广播伪造 Beacon | 信道（1–13）、模式（随机 SSID / 24 个预设 SSID 列表）、间隔（10–1000ms）、秒数 | 帧长 24+12+SSID IE+rates+DS+TIM |
+| **Deauth 去认证** | 向目标 AP 发 Deauth 帧（强制客户端掉线） | 目标（下拉）、Client MAC（留空 = 广播）、秒数（0 = 持续） | 按设置 `deauth_burst` / `deauth_interval_ms`（默认每 20ms 一组 4 帧）/ `deauth_reason`（默认 7）固定节拍发送（v0.10.0 起为绝对时间排程，无累积漂移），状态显示已发送/失败帧数；结束自动恢复默认 AP |
+| **Beacon 泛洪** | 在指定信道大量广播伪造 Beacon | 信道（1–13）、模式（随机 SSID / 24 个预设 SSID 列表）、间隔（10–1000ms）、秒数 | 帧长 24+12+SSID IE+rates+DS+TIM；v0.10.0 起用 24 槽位伪 AP 池，每个 BSSID/SSID 连发 16 帧后再换身份（预设模式固定 24 个预设各自的 BSSID），扫描端可反复观测到同一伪 AP |
 | **Evil Portal 钓鱼门户** | 开一个开放热点 `Free_WiFi`，DNS 把任意域名劫持到本机并弹出登录页 | 无（启动 / 停止） | 捕获的账号密码实时显示在卡片下方；`/portal` 为登录页；`/portal/login` 接收 `user`/`pass`；`/generate_204` `/hotspot-detect.html` `/connecttest.txt` 等 captive 探测路径会 302 到 `/portal`；最多保存 8 条捕获记录；停止时恢复原 AP 配置 |
 | **EAPOL 握手抓包** | 被动监听目标 BSSID 的 WPA/WPA2 四次握手（只收不发） | 目标（下拉）、秒数（1–3600，默认 60） | 卡片右侧 M1–M4 指示灯，收到 M1+M2 时推断“握手完整”（可配合 Deauth 让客户端重连触发握手） |
 | **Deauth 检测** | 被动监听信道上的 Deauth/Disassoc 帧，按发送源 MAC 统计 | 信道（0 = 当前 AP 信道） | 列表：`来源 MAC / 信道 / RSSI / 次数 / 类型(reason)`，最多 16 条 |
@@ -338,6 +338,22 @@ run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数�
 - **`wifi.spectrum`（2.4GHz 频谱分析）**：WebUI 扫描页新增 13 信道柱状图卡片（`GET /api/spectrum`，每秒采样，`run wifi.spectrum [secs]`，被动接收），每信道驻留 120ms 计数并做指数平滑；不发送任何帧。
 - **`ble.jammer`（BLE 广播阻塞）**：非连接广播、随机 26 字节厂商负载、20ms 最小间隔持续发送，占满 37/38/39 广播信道；仅授权环境；WebUI/CLI/桌面卡片均可一键启动。**注意：这是高频广播占空，不等同于 nRF24 硬件 jamming，效果有限且未上板实测。**
 - **对比 ESP32-DIV / nRFBox 的硬件外设功能**（Sub-GHz / IR / RFID/NFC / GPS / nRF24 128 通道频谱 / Zigbee ProtoKill / nRF24 硬件干扰 / BLE HID Rubber Ducky / GATT Explorer / WPS·ARP·Karma 等）需要额外射频芯片或 STA 入网，ESP32-C5 单板无法实现，未移植。
+
+### 4.4.4 v0.10.0 攻击实现优化（`0.10.0-attackopt`）
+
+> 纯固件内部优化：命令、WebUI/API 参数与状态 JSON 字段全部保持不变；桌面软件仍为 1.6.0。仅改实现质量与攻击时序/状态机，不新增攻击类型。
+
+- **固定节拍发送器（deauth / authflood / probeflood / beacon）**：从“发完一轮再 `vTaskDelay(interval)`”改为用 `esp_timer_get_time()` 计算下一轮绝对截止时间，只睡剩余时间。每轮发送耗时不再累积成节拍漂移；若本轮已经超时才睡醒，则从现在重新排下一轮，不追发积压帧（避免突发洪峰）。
+- **统计计数批量化 + 加锁**：每帧计数先累加在任务本地，每秒（及退出前）一次性并入模块状态（`portMUX` 临界区）。`/api/attack/status` 的 `sent/failed/last_err` 字段与 `EVT:deauth.stat` / `EVT:authflood.stat` 格式不变。
+- **修复 stop/start 生命周期竞争**：任务退出时先在锁内清 `running/done/cancel`、打印 `EVT:task.state`（使用退出前快照的 cancelled），再释放射频锁，最后才清 `s_busy`；旧任务在 `s_busy=false` 之后不再写任何共享变量。新启动在锁内二次检查 `s_busy`，同 owner 重复 `chimera_radio_claim()` 不会再误释放正在运行任务的射频锁。同一修复覆盖 deauth / authflood / probeflood / beacon / ble.spam / ble.ibeacon / eddystone / connectflood / drop / jammer。
+- **Beacon 泛洪改为伪 AP 池**：旧实现每条 Beacon 都换随机 BSSID/SSID，同一伪 AP 只出现 1 帧，扫描端容易丢弃。现在 24 个槽位各自持有固定 BSSID/SSID，连续发 16 次后才换新身份（随机模式）；预设模式下 24 个预设各自固定 BSSID，换槽位后仍复用同一预设，持续可观测。总帧速仍由 `interval` 决定。
+- **BLE connectflood 状态机**：收到连接后 `ble_gap_terminate()`，轮询等 DISCONNECT 回调清掉 `s_conn_active`（最长 500ms）再继续；不再 terminate 后固定睡 30ms 就 `ble_gap_adv_start()` 抢跑。
+- **BLE drop 修复**：
+  - 发起连接后等待 CONNECT 回调给出成功/失败结论（最长 3s，超时 `ble_gap_connect_cancel()`），不再 150ms 后就重复 `ble_gap_connect()` 刷出 already 错误。
+  - 用 `s_drop_conn_active` 标志判断是否连上，不再用 `conn_handle != 0`；**`conn_handle = 0` 是合法句柄**，旧实现因此永远不断开第一个连接。
+  - 断开后等 DISCONNECT 回调（最长 500ms）。`sent`/`events` 只在成功连上时自增，失败计入 `errors`。
+- **Evil Portal 健壮性**：切 2.4G 后显式 `radio_core_set_channel()` 把射频设到 AP 信道（否则可能停在默认信道 1）；stop / 启动失败 / DNS 任务 socket/bind 失败统一走 `radio_core_restore_default_ap()`，DNS 任务起不来时不会再把 `Free_WiFi` 开放热点留在空中；`dns_queries` / `http_hits` / 凭据读取加锁；DNS 失败输出 `EVT:task.state:{"tool":"evilportal","state":"error"}`。
+- **版本**：固件 `info` 的 `ver` 变为 `0.10.0-attackopt`，WebUI 静态资源缓存串更新为 `?v=0.10.0`。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

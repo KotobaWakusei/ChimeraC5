@@ -72,19 +72,80 @@ void mod_beacon_configure(uint8_t channel, uint8_t mode, uint16_t interval_ms, u
     portEXIT_CRITICAL(&s_lock);
 }
 
-static void make_random_ssid(char *ssid, uint8_t *len, int idx)
+/*
+ * v0.10.0：Beacon 池。
+ * 旧实现每条 Beacon 都重新随机 BSSID/SSID，同一个伪 AP 只出现一次，扫描端/手机
+ * 很容易把它当成噪声丢掉；而且每个 BSSID 只发 1 帧，形不成“持续存在的 AP 列表”。
+ * 现在维护 24 个槽位：每个伪 AP 用固定 BSSID 连续发 BEACON_SLOT_TTL 帧后再换新身份，
+ * 轮转一轮是 24 帧，因此任意时刻都有 24 个可重复观测的伪 AP，同时仍持续制造新 AP。
+ */
+#define BEACON_POOL_SIZE 24
+#define BEACON_SLOT_TTL  16
+
+typedef struct {
+    uint8_t  bssid[6];
+    char     ssid[33];
+    uint8_t  ssid_len;
+    uint16_t seq;
+    uint8_t  sent;      /* 当前身份已发送的 Beacon 数 */
+    bool     used;      /* false = 下一次轮到该槽位时重新生成身份 */
+} beacon_slot_t;
+
+static beacon_slot_t s_pool[BEACON_POOL_SIZE];
+
+static void slot_seed_random(beacon_slot_t *slot)
 {
     static const char cs[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
-    uint32_t r = esp_random();
-    int n = 4 + (int)(r % 17u); /* 4..20 */
-    if (n > 32) {
-        n = 32;
-    }
+    int n = 4 + (int)(esp_random() % 17u); /* 4..20 */
     for (int i = 0; i < n; i++) {
-        ssid[i] = cs[esp_random() % (sizeof(cs) - 1)];
+        slot->ssid[i] = cs[esp_random() % (sizeof(cs) - 1)];
     }
-    *len = (uint8_t)n;
-    (void)idx;
+    slot->ssid_len = (uint8_t)n;
+    esp_fill_random(slot->bssid, 6);
+    slot->bssid[0] = (uint8_t)((slot->bssid[0] & 0xfe) | 0x02); /* 本地管理、单播 */
+    slot->seq = 0;
+    slot->sent = 0;
+    slot->used = true;
+}
+
+static void slot_seed_preset(beacon_slot_t *slot, int preset_idx)
+{
+    const char *name = s_preset_ssids[preset_idx % PRESET_COUNT];
+    size_t n = strlen(name);
+    if (n > sizeof(slot->ssid)) {
+        n = sizeof(slot->ssid);
+    }
+    memcpy(slot->ssid, name, n);
+    slot->ssid_len = (uint8_t)n;
+    /* 每个预设 SSID 固定一个本地管理 MAC（02:xx:...），与旧实现一致 */
+    uint32_t h = (uint32_t)(preset_idx % PRESET_COUNT + 1) * 2654435761u;
+    slot->bssid[0] = 0x02;
+    memcpy(&slot->bssid[1], &h, 4);
+    slot->bssid[5] = (uint8_t)(h >> 8);
+    slot->seq = 0;
+    slot->sent = 0;
+    slot->used = true;
+}
+
+/* 按绝对截止时间休眠（1000Hz tick，向上取整到 1ms） */
+static void delay_until_us(int64_t deadline_us)
+{
+    int64_t remain = deadline_us - esp_timer_get_time();
+    if (remain <= 0) {
+        return;
+    }
+    uint32_t ms = (uint32_t)((remain + 999) / 1000);
+    vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
+static void stats_flush(uint32_t *ok, uint32_t *fail)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_st.sent += *ok;
+    s_st.failed += *fail;
+    *ok = 0;
+    *fail = 0;
+    portEXIT_CRITICAL(&s_lock);
 }
 
 static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, uint8_t ssid_len,
@@ -143,51 +204,83 @@ static void beacon_task(void *arg)
     }
 
     uint8_t frame[BEACON_MAX_FRAME];
-    uint8_t bssid[6];
-    char ssid[33];
-    uint8_t ssid_len = 0;
-    int preset_idx = 0;
-    uint16_t seq = 0;
+    uint8_t mode = s_mode;
+    uint8_t channel = s_channel;
+    const int64_t interval_us = (int64_t)s_interval_ms * 1000LL;
+    uint32_t ok = 0, fail = 0;
+    int preset_next = 0;
+    int slot_idx = 0;
 
-    int64_t end_us = s_secs ? (esp_timer_get_time() + (int64_t)s_secs * 1000000LL) : 0;
-
-    while (!s_cancel && ch_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
-        if (s_mode == 1) {
-            const char *name = s_preset_ssids[preset_idx % PRESET_COUNT];
-            preset_idx++;
-            ssid_len = (uint8_t)strlen(name);
-            memcpy(ssid, name, ssid_len);
-            /* 每个预设 SSID 固定一个本地管理 MAC（02:xx:...） */
-            uint32_t h = (uint32_t)preset_idx * 2654435761u;
-            bssid[0] = 0x02;
-            memcpy(&bssid[1], &h, 4);
-            bssid[5] = (uint8_t)(h >> 8);
-        } else {
-            make_random_ssid(ssid, &ssid_len, preset_idx++);
-            esp_fill_random(bssid, 6);
-            bssid[0] = (uint8_t)((bssid[0] & 0xfe) | 0x02);
-        }
-
-        size_t len = build_beacon(frame, bssid, ssid, ssid_len, s_channel, seq++);
-        err = esp_wifi_80211_tx(WIFI_IF_AP, frame, (int)len, true);
-        if (err == ESP_OK) {
-            s_st.sent++;
-        } else {
-            s_st.failed++;
-        }
-        vTaskDelay(pdMS_TO_TICKS(s_interval_ms));
+    for (int i = 0; i < BEACON_POOL_SIZE; i++) {
+        s_pool[i].used = false;
+        s_pool[i].sent = 0;
+        s_pool[i].seq = 0;
     }
 
+    int64_t start_us = esp_timer_get_time();
+    int64_t end_us = s_secs ? (start_us + (int64_t)s_secs * 1000000LL) : 0;
+    int64_t next_stat_us = start_us + 1000000LL;
+    int64_t next_tx_us = start_us;
+
+    while (!s_cancel && ch_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        beacon_slot_t *slot = &s_pool[slot_idx];
+        if (!slot->used) {
+            if (mode == 1) {
+                slot_seed_preset(slot, preset_next);
+                preset_next++;
+            } else {
+                slot_seed_random(slot);
+            }
+        }
+
+        size_t len = build_beacon(frame, slot->bssid, slot->ssid, slot->ssid_len, channel, slot->seq++);
+        err = esp_wifi_80211_tx(WIFI_IF_AP, frame, (int)len, true);
+        if (err == ESP_OK) {
+            ok++;
+        } else {
+            fail++;
+        }
+        slot->sent++;
+        if (slot->sent >= BEACON_SLOT_TTL) {
+            /* 该身份已稳定出现 TTL 次；轮到下一圈再换新 SSID/BSSID（预设模式固定同一个） */
+            slot->used = false;
+        }
+        slot_idx++;
+        if (slot_idx >= BEACON_POOL_SIZE) {
+            slot_idx = 0;
+        }
+
+        int64_t now = esp_timer_get_time();
+        if (now >= next_stat_us) {
+            stats_flush(&ok, &fail);
+            next_stat_us = now + 1000000LL;
+        }
+        next_tx_us += interval_us;
+        if (next_tx_us <= now) {
+            next_tx_us = now + interval_us;
+        }
+        if (end_us != 0 && next_tx_us >= end_us) {
+            break;
+        }
+        delay_until_us(next_tx_us);
+    }
+
+    stats_flush(&ok, &fail);
+    bool cancelled = s_cancel;
     (void)radio_core_restore_default_ap();
 
+    portENTER_CRITICAL(&s_lock);
     s_st.running = false;
     s_st.done = true;
-    printf("EVT:task.state:{\"tool\":\"wifi.beacon\",\"state\":\"%s\"}\n",
-           s_cancel ? "cancelled" : "done");
-    chimera_radio_release("wifi.beacon");
-    s_busy = false;
     s_cancel = false;
+    portEXIT_CRITICAL(&s_lock);
+    printf("EVT:task.state:{\"tool\":\"wifi.beacon\",\"state\":\"%s\"}\n",
+           cancelled ? "cancelled" : "done");
+    chimera_radio_release("wifi.beacon");
+    portENTER_CRITICAL(&s_lock);
+    s_busy = false;
     s_task = NULL;
+    portEXIT_CRITICAL(&s_lock);
     vTaskDelete(NULL);
 }
 
@@ -239,9 +332,13 @@ static esp_err_t beacon_run(int argc, char **argv)
         return ESP_ERR_INVALID_STATE;
     }
 
+    portENTER_CRITICAL(&s_lock);
+    if (s_busy) {
+        portEXIT_CRITICAL(&s_lock);
+        return ESP_ERR_INVALID_STATE;
+    }
     s_busy = true;
     s_cancel = false;
-    portENTER_CRITICAL(&s_lock);
     s_st.running = true;
     s_st.done = false;
     s_st.sent = 0;
@@ -249,8 +346,10 @@ static esp_err_t beacon_run(int argc, char **argv)
     portEXIT_CRITICAL(&s_lock);
 
     if (xTaskCreate(beacon_task, "beacon", BEACON_TASK_STACK, NULL, BEACON_TASK_PRIO, &s_task) != pdPASS) {
+        portENTER_CRITICAL(&s_lock);
         s_busy = false;
         s_st.running = false;
+        portEXIT_CRITICAL(&s_lock);
         chimera_radio_release("wifi.beacon");
         return ESP_ERR_NO_MEM;
     }

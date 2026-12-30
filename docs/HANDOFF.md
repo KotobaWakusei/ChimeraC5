@@ -146,3 +146,29 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 更早的 v0.9.0 原始构建（`28ecdc49…`）在修复前也确认过 AP 以 **WPA3-Personal (H2E/SAE, CCMP, 2.4G 信道 6)** 广播且可被 Windows 11 以 SAE 关联成功。
 
 **实测注意**：用 pyserial 打开/关闭 USB Serial/JTAG 的 COM 口时，DTR/RTS 电平变化可能触发芯片复位（表现为 `info` 的 `up` 重新计时或串口出现 ROM 启动日志），属正常现象，不是固件崩溃；要保留现场日志请使用不拉 DTR/RTS 的串口工具或关闭自动复位。
+
+## v0.10.0-attackopt 攻击实现优化（2026-12-30）
+
+> 版本：`0.10.0-attackopt`；纯固件优化，命令 / API / 状态 JSON 字段不变，桌面软件仍为 1.6.0。
+> 详细说明见 `docs/USAGE.md` 4.4.4。
+
+### 改了什么
+
+| 文件 | 改动 |
+|---|---|
+| `components/mod_deauth/mod_deauth.c` | 绝对时间固定节拍（`next_tx_us += interval`，超时则重新排程，不追发积压帧）；本地 `ok/fail/last_err` 每秒及退出时批量 `stats_flush`（临界区）；退出顺序改为「锁内清 running/done/cancel → 打印 state → 释放射频锁 → 锁内清 busy」；启动时锁内二次检查 busy（同 owner 重复 claim 不再 release 正在运行任务的锁） |
+| `components/mod_authflood/mod_authflood.c` | 同上（沿用 `deauth_burst` / `deauth_interval_ms` 设置；`EVT:authflood.stat` 格式不变） |
+| `components/mod_probeflood/mod_probeflood.c` | 同上（本地统计每秒 + 退出时 flush；无 `last_err` 字段保持不变） |
+| `components/mod_beacon/mod_beacon.c` | 24 槽位伪 AP 池 + `slot_seed_random/preset`：每个伪 AP 固定 BSSID/SSID 连发 16 帧（`BEACON_SLOT_TTL`）后再换身份；预设模式 24 个预设各自固定 BSSID（与旧实现同一算法 `h=(idx+1)*2654435761u`），槽位换种子后仍复用同一预设；其余节拍/统计/生命周期同 deauth |
+| `components/mod_ble_spam/mod_ble_spam.c` | `sent/errors` 计数加锁；退出/失败路径先清本任务状态再释放 busy；启动锁内二次检查；失败时补发 `EVT:task.state:...state:"error"` |
+| `components/mod_ble_extra/mod_ble_extra.c` | `wait_flag()` 5ms 轮询等 GAP 回调；connectflood：terminate 后等 DISCONNECT 回调（500ms 上限）再继续；drop：等待 CONNECT 结论（3s，超时 `ble_gap_connect_cancel()`），用 `s_drop_conn_active` 判断连接（修复 `conn_handle==0` 不断开），断开后等 500ms 内 DISCONNECT；`sent/events` 只在成功连上时自增、失败计 `errors`；所有模式退出顺序修正 + 锁内 busy 设置 |
+| `components/mod_evilportal/mod_evilportal.c` | 切 2.4G + 写 AP 配置后显式 `radio_core_set_channel(p.ap.channel)`；stop / 启动失败 / DNS socket·bind 失败统一 `radio_core_restore_default_ap()`；DNS 失败输出 error 事件；`dns_queries` / `http_hits` / 凭据读取加锁 |
+| `components/chimera_core/include/chimera_version.h` | `0.10.0-attackopt` |
+| `components/webui/www/index.html` | CSS/JS 缓存串 `?v=0.10.0` |
+| `docs/USAGE.md` / `docs/ROADMAP.md` / `README.md` | 更新说明与版本号 |
+
+### 验证状态
+
+- 本机（Windows，无 ESP-IDF / 编译器 / WSL）无法 `idf.py build`；本次以 GitHub Actions `firmware-builds`（ESP-IDF v5.5.4 容器）结果为准（见下节 CI 验证）。
+- 未上板：节拍、Beacon 池效果、BLE drop/connectflood 状态机、Evil Portal 信道修复均只经过代码审查 / CI 编译，需实机复测。
+- 兼容性：`/api/attack/status` 字段、WebUI、桌面软件解析不变；`info` 的 `ver` 变为 `0.10.0-attackopt`。
