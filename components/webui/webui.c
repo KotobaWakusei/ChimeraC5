@@ -325,6 +325,7 @@ static esp_err_t results_get(httpd_req_t *req)
                   mod_scan_auth_is_owe(rs[i].authmode) ? "true" : "false");
     }
 
+    cw_printf(&w, "]");   /* 关闭 "aps":[ ... 数组；cw_end_json 只补最外层的 '}' */
     cw_end_json(&w);
     return ESP_OK;
 }
@@ -402,6 +403,7 @@ static esp_err_t ble_results_get(httpd_req_t *req)
                   (unsigned)rs[i].addr_type, (int)rs[i].rssi, name);
     }
 
+    cw_printf(&w, "]");   /* 关闭 "devs":[ ... 数组；cw_end_json 只补最外层的 '}' */
     cw_end_json(&w);
     return ESP_OK;
 }
