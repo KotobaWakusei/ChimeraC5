@@ -28,6 +28,7 @@
 #include "mod_ble_scan.h"
 #include "mod_ble_spam.h"
 #include "mod_ble_extra.h"
+#include "mod_spectrum.h"
 #include "mod_deauth.h"
 #include "mod_evilportal.h"
 #include "mod_monitor.h"
@@ -737,6 +738,17 @@ static esp_err_t attack_start_post(httpd_req_t *req)
     char val[64];
     char val2[64];
 
+    if (strcmp(tool, "spectrum") == 0) {
+        long secs = 30;
+        if (form_get(body, "secs", val, sizeof(val))) secs = strtol(val, NULL, 10);
+        if (secs < 0 || secs > 3600) {
+            return reply_bad(req, "secs");
+        }
+        mod_spectrum_configure((uint16_t)secs);
+        const chimera_tool_t *t = chimera_tool_find("wifi.spectrum");
+        return reply_err(req, t != NULL ? t->run(0, NULL) : ESP_ERR_NOT_FOUND);
+    }
+
     if (strcmp(tool, "deauth") == 0) {
         if (!authorized) {
             return reply_forbidden(req);
@@ -880,7 +892,8 @@ static esp_err_t attack_start_post(httpd_req_t *req)
     }
 
     if (strcmp(tool, "ibeacon") == 0 || strcmp(tool, "eddystone") == 0 ||
-        strcmp(tool, "connectflood") == 0 || strcmp(tool, "drop") == 0) {
+        strcmp(tool, "connectflood") == 0 || strcmp(tool, "drop") == 0 ||
+        strcmp(tool, "jammer") == 0) {
         if (!authorized) {
             return reply_forbidden(req);
         }
@@ -896,6 +909,8 @@ static esp_err_t attack_start_post(httpd_req_t *req)
             m = MOD_BLE_EXTRA_CONNECT;
         } else if (strcmp(tool, "drop") == 0) {
             m = MOD_BLE_EXTRA_DROP;
+        } else if (strcmp(tool, "jammer") == 0) {
+            m = MOD_BLE_EXTRA_JAMMER;
         }
         mod_ble_extra_configure(m, (uint16_t)secs);
         return reply_err(req, mod_ble_extra_start(m));
@@ -933,8 +948,12 @@ static esp_err_t attack_stop_post(httpd_req_t *req)
     } else if (strcmp(tool, "blespam") == 0) {
         err = mod_ble_spam_stop();
     } else if (strcmp(tool, "ibeacon") == 0 || strcmp(tool, "eddystone") == 0 ||
-               strcmp(tool, "connectflood") == 0 || strcmp(tool, "drop") == 0) {
+               strcmp(tool, "connectflood") == 0 || strcmp(tool, "drop") == 0 ||
+               strcmp(tool, "jammer") == 0) {
         err = mod_ble_extra_stop();
+    } else if (strcmp(tool, "spectrum") == 0) {
+        const chimera_tool_t *t = chimera_tool_find("wifi.spectrum");
+        err = (t != NULL && t->stop != NULL) ? t->stop() : ESP_ERR_NOT_FOUND;
     } else if (strcmp(tool, "scan") == 0) {
         const chimera_tool_t *t = chimera_tool_find("wifi.scan");
         err = (t != NULL && t->stop != NULL) ? t->stop() : ESP_ERR_NOT_FOUND;
@@ -945,6 +964,24 @@ static esp_err_t attack_stop_post(httpd_req_t *req)
         return reply_bad(req, "tool");
     }
     return reply_err(req, err);
+}
+
+static esp_err_t spectrum_get(httpd_req_t *req)
+{
+    (void)req;
+    mod_spectrum_status_t sp;
+    mod_spectrum_get_status(&sp);
+    cw_t w;
+    cw_begin(&w, req, "application/json");
+    cw_printf(&w, "{\"running\":%s,\"done\":%s,\"total\":%lu,\"bins\":[",
+              sp.running ? "true" : "false", sp.done ? "true" : "false",
+              (unsigned long)sp.total);
+    for (int i = 0; i < MOD_SPECTRUM_BINS; i++) {
+        cw_printf(&w, "%s%u", i ? "," : "", (unsigned)sp.bins[i]);
+    }
+    cw_printf(&w, "]");
+    cw_end_json(&w);
+    return ESP_OK;
 }
 
 static esp_err_t attack_status_get(httpd_req_t *req)
@@ -1039,7 +1076,7 @@ static esp_err_t attack_status_get(httpd_req_t *req)
               bs.running ? "true" : "false", bs.done ? "true" : "false",
               (unsigned long)bs.sent, (unsigned long)bs.errors);
 
-    static const char *const bx_keys[MOD_BLE_EXTRA_MODE_COUNT] = { "ibeacon", "eddystone", "connectflood", "drop" };
+    static const char *const bx_keys[MOD_BLE_EXTRA_MODE_COUNT] = { "ibeacon", "eddystone", "connectflood", "drop", "jammer" };
     for (int i = 0; i < MOD_BLE_EXTRA_MODE_COUNT; i++) {
         mod_ble_extra_status_t xs;
         mod_ble_extra_get_status((mod_ble_extra_mode_t)i, &xs);
@@ -1280,6 +1317,7 @@ esp_err_t webui_start(void)
         { .uri = "/api/info",           .method = HTTP_GET,  .handler = info_get },
         { .uri = "/api/reboot",         .method = HTTP_POST, .handler = reboot_post },
         { .uri = "/api/attack/status",  .method = HTTP_GET,  .handler = attack_status_get },
+        { .uri = "/api/spectrum",       .method = HTTP_GET,  .handler = spectrum_get },
         { .uri = "/api/attack/start",   .method = HTTP_POST, .handler = attack_start_post },
         { .uri = "/api/attack/stop",    .method = HTTP_POST, .handler = attack_stop_post },
         { .uri = "/portal",             .method = HTTP_GET,  .handler = portal_get },

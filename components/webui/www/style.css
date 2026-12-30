@@ -279,3 +279,9 @@ table.kv td { white-space: normal; word-break: break-all; font-family: var(--mon
 .atk-card details.adv > summary { cursor: pointer; color: var(--dim, #8b949e); font-size: 12px; user-select: none; padding: 2px 0; }
 .atk-card details.adv[open] > summary { margin-bottom: 6px; }
 .atk-card details.adv .row { margin-top: 4px; }
+
+/* 2.4GHz 频谱柱状图 */
+.spec-bars { display: flex; align-items: flex-end; gap: 3px; height: 84px; margin: 8px 0 4px; padding: 4px 2px 0; }
+.spec-bars .sb { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.spec-bars .sb .fill { width: 100%; background: linear-gradient(180deg, var(--accent, #3fa9f5), #1f6fb2); border-radius: 2px 2px 0 0; min-height: 1px; transition: height .3s; }
+.spec-bars .sb .ch { font-size: 9px; color: var(--dim, #8b949e); margin-top: 2px; }

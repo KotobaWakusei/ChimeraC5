@@ -12,6 +12,7 @@
 #include "mod_ble_scan.h"
 #include "mod_ble_spam.h"
 #include "mod_ble_extra.h"
+#include "mod_spectrum.h"
 #include "mod_deauth.h"
 #include "mod_evilportal.h"
 #include "mod_probeflood.h"
@@ -52,6 +53,8 @@ void app_main(void)
     ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_eddystone));
     ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_connectflood));
     ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_drop));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_ble_jammer));
+    ESP_ERROR_CHECK(chimera_tool_register(&chimera_tool_wifi_spectrum));
 
     /* 最小 WebUI：SoftAP + HTTP 页面（失败不影响串口 CLI） */
     esp_err_t web_err = webui_start();

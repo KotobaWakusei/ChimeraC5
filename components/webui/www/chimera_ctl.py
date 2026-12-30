@@ -24,7 +24,7 @@ import threading
 import time
 
 APP_NAME = "ChimeraC5 Control"
-APP_VER = "1.5.0"
+APP_VER = "1.6.0"
 BAUD = 115200
 
 TOOL_LABEL = {
@@ -41,12 +41,14 @@ TOOL_LABEL = {
     "ble.eddystone": "Eddystone-URL 泛洪",
     "ble.connectflood": "BLE 连接风暴",
     "ble.drop": "蓝牙连接打断",
+    "ble.jammer": "BLE 广播阻塞",
+    "wifi.spectrum": "2.4GHz 频谱分析",
     "wifi.probeflood": "Probe 泛洪",
     "wifi.authflood": "Auth 泛洪",
 }
 
 ACTIVE_TOOLS = {"wifi.deauth", "wifi.beacon", "evilportal", "ble.spam",
-                "ble.ibeacon", "ble.eddystone", "ble.connectflood", "ble.drop",
+                "ble.ibeacon", "ble.eddystone", "ble.connectflood", "ble.drop", "ble.jammer", "wifi.spectrum",
                 "wifi.probeflood", "wifi.authflood"}
 
 SETTING_KEYS = ("ap_ssid", "ap_pass", "ap_auth", "ap_channel", "ap_max_conn", "ap_hidden",
@@ -697,9 +699,10 @@ class App:
         self._card_bleextra(grid, 5, 1, "ble.eddystone", "Eddystone-URL 泛洪（主动）", "启动泛洪")
         self._card_bleextra(grid, 6, 0, "ble.connectflood", "BLE 连接风暴（主动）", "启动风暴")
         self._card_bleextra(grid, 6, 1, "ble.drop", "蓝牙连接打断（主动）", "启动打断")
+        self._card_bleextra(grid, 7, 0, "ble.jammer", "BLE 广播阻塞（主动）", "启动阻塞")
         ttk.Label(grid, text="提示：同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听）。\n"
                              "主动工具会切换信道或热点，Wi-Fi / WebUI 会短暂断开；结束后自动恢复 AP 信道。",
-                  style="Dim.TLabel", justify="left").grid(row=7, column=0, columnspan=2, sticky="w", padx=8, pady=6)
+                  style="Dim.TLabel", justify="left").grid(row=8, column=0, columnspan=2, sticky="w", padx=8, pady=6)
 
     def _frame(self, parent, r, c, title):
         f = ttk.LabelFrame(parent, text=title, padding=8)

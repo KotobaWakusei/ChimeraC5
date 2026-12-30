@@ -30,7 +30,7 @@ static TaskHandle_t s_task = NULL;
 static uint16_t s_secs = 30;
 static mod_ble_extra_status_t s_st[MOD_BLE_EXTRA_MODE_COUNT];
 static const char *const TOOL_NAMES[MOD_BLE_EXTRA_MODE_COUNT] = {
-    "ble.ibeacon", "ble.eddystone", "ble.connectflood", "ble.drop",
+    "ble.ibeacon", "ble.eddystone", "ble.connectflood", "ble.drop", "ble.jammer",
 };
 
 /* connectflood 状态（由 NimBLE host 任务回调更新） */
@@ -299,7 +299,7 @@ static void extra_task(void *arg)
         adv.disc_mode = BLE_GAP_DISC_MODE_NON;
     }
     adv.itvl_min = 0x0020;
-    adv.itvl_max = 0x0030;
+    adv.itvl_max = (mode == MOD_BLE_EXTRA_JAMMER) ? 0x0020 : 0x0030;
 
     chimera_settings_t sc;
     chimera_settings_load(&sc);
@@ -352,6 +352,16 @@ static void extra_task(void *arg)
             fields.uuids16_is_complete = 1;
             fields.svc_data_uuid16 = payload;
             fields.svc_data_uuid16_len = (uint8_t)slen;
+        } else if (mode == MOD_BLE_EXTRA_JAMMER) {
+            /* 随机 25 字节厂商负载，最小 20ms 间隔持续广播，占满 37/38/39 广播信道 */
+            uint8_t jam[26];
+            jam[0] = (uint8_t)(esp_random() & 0xffu);
+            jam[1] = (uint8_t)(esp_random() & 0xffu);
+            for (int i = 2; i < 26; i++) {
+                jam[i] = (uint8_t)(esp_random() & 0xffu);
+            }
+            fields.mfg_data = jam;
+            fields.mfg_data_len = sizeof(jam);
         } else {
             int ni = (int)(esp_random() % (sizeof(names) / sizeof(names[0])));
             snprintf(dev_name, sizeof(dev_name), "%s-%02X", names[ni], (unsigned)(esp_random() & 0xffu));
@@ -379,7 +389,7 @@ static void extra_task(void *arg)
             s_st[mode].errors++;
             portEXIT_CRITICAL(&s_lock);
         }
-        vTaskDelay(pdMS_TO_TICKS(spam_ms));
+        vTaskDelay(pdMS_TO_TICKS(mode == MOD_BLE_EXTRA_JAMMER ? 20 : spam_ms));
     }
 
     if (adv_on) {
@@ -502,6 +512,11 @@ static esp_err_t drop_run(int argc, char **argv)
     return extra_run_common(argc, argv, MOD_BLE_EXTRA_DROP, "run ble.drop [secs] --authorized");
 }
 
+static esp_err_t jammer_run(int argc, char **argv)
+{
+    return extra_run_common(argc, argv, MOD_BLE_EXTRA_JAMMER, "run ble.jammer [secs] --authorized");
+}
+
 static esp_err_t extra_status(char *out, size_t out_len)
 {
     const char *state = s_busy ? (s_cancel ? "stopping" : "running") : "idle";
@@ -545,6 +560,16 @@ const chimera_tool_t chimera_tool_ble_drop = {
     .category = CHIMERA_CAT_BLE,
     .caps = CHIMERA_CAP_BLE | CHIMERA_CAP_ACTIVE,
     .run = drop_run,
+    .stop = mod_ble_extra_stop,
+    .status = extra_status,
+};
+
+const chimera_tool_t chimera_tool_ble_jammer = {
+    .name = "ble.jammer",
+    .summary = "BLE 广播阻塞（20ms 最小间隔持续随机广播，占满 37/38/39 信道，仅授权环境）",
+    .category = CHIMERA_CAT_BLE,
+    .caps = CHIMERA_CAP_BLE | CHIMERA_CAP_ACTIVE,
+    .run = jammer_run,
     .stop = mod_ble_extra_stop,
     .status = extra_status,
 };

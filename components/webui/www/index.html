@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.8.1">
+<link rel="stylesheet" href="/style.css?v=0.9.0">
 </head>
 <body>
 <header id="topbar">
@@ -78,6 +78,15 @@
       </table>
     </div>
     <p class="note" data-i18n="scan.note">设备只有一根射频：扫到 5 GHz 那几秒热点会短暂断开，页面会自动重连；扫完自动回到 2.4 GHz。</p>
+    <div class="atk-card" style="margin-top:10px">
+      <div class="atk-head"><b data-i18n="spec.title">2.4GHz 频谱分析（信道活动）</b><span class="st" id="spec-status">–</span></div>
+      <div id="spec-bars" class="spec-bars"></div>
+      <div class="row">
+        <input id="spectrum-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+        <button id="btn-spec" class="btn primary sm" data-i18n="spec.start">开始频谱</button>
+        <button id="btn-spec-stop" class="btn danger sm" data-i18n="atk.stop" hidden>停止</button>
+      </div>
+    </div>
   </section>
 
   <!-- 蓝牙 -->
@@ -285,6 +294,14 @@
           <button class="btn danger sm" data-atk-stop="drop" data-i18n="atk.stop" hidden>停止</button>
         </div>
       </div>
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.jammer">BLE 广播阻塞</b><span class="st" id="st-jammer">–</span></div>
+        <div class="row">
+          <input id="jammer-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+          <button class="btn primary sm" data-atk="jammer" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="jammer" data-i18n="atk.stop" hidden>停止</button>
+        </div>
+      </div>
     </div>
 
     <p class="note" data-i18n="atk.note">同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。</p>
@@ -417,6 +434,6 @@
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.8.1"></script>
+<script src="/app.js?v=0.9.0"></script>
 </body>
 </html>

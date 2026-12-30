@@ -99,10 +99,10 @@ static size_t build_payload(int brand, uint8_t *p, size_t cap)
         p[0] = 0x4C; p[1] = 0x00;
         p[2] = 0x12; p[3] = 0x19;
         p[4] = 0x00; p[5] = 0x00;
-        for (int i = 6; i < 28; i++) {
+        for (int i = 6; i < 26; i++) {
             p[i] = (uint8_t)(esp_random() & 0xffu);
         }
-        return 28;
+        return 26;
     }
     /* 随机厂商 */
     for (int i = 0; i < 18; i++) {
@@ -184,8 +184,8 @@ static void spam_task(void *arg)
             fields.name_is_complete = 1;
         } else {
             size_t plen = build_payload(brand, payload, sizeof(payload));
-            if (plen > 28) {
-                plen = 28;
+            if (plen > 26) {
+                plen = 26;
             }
             fields.mfg_data = payload;
             fields.mfg_data_len = (uint8_t)plen;

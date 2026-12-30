@@ -74,7 +74,8 @@
       'atk.detect': 'Deauth 检测', 'atk.ch.hint': '信道（0=当前 AP）', 'atk.detect.empty': '暂无 Deauth/Disassoc 帧',
       'atk.monitor': '全帧监听', 'atk.blespam': 'BLE 广播刷屏', 'atk.ble.m0': '混合轮换（Apple/Android/Samsung/Windows）',
       'atk.ble.m5': 'AirTag / FindMy 风格', 'atk.ble.m6': '随机设备名广播',
-      'atk.ibeacon': 'iBeacon 泛洪（随机 UUID）', 'atk.eddystone': 'Eddystone-URL 泛洪', 'atk.connectflood': 'BLE 连接风暴（可连接广播）', 'atk.drop': '蓝牙连接打断（自动连接并断开）', 'atk.adv': '高级选项（默认已填好，一般不用改）',
+      'atk.ibeacon': 'iBeacon 泛洪（随机 UUID）', 'atk.eddystone': 'Eddystone-URL 泛洪', 'atk.connectflood': 'BLE 连接风暴（可连接广播）', 'atk.drop': '蓝牙连接打断（自动连接并断开）', 'atk.jammer': 'BLE 广播阻塞（最小间隔持续广播）', 'atk.adv': '高级选项（默认已填好，一般不用改）',
+      'spec.title': '2.4GHz 频谱分析（信道活动）', 'spec.start': '开始频谱', 'spec.running': '扫描中…', 'spec.done': '已完成', 'spec.idle': '空闲', 'spec.offline': '连接断开',
       'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。',
       'atk.need_auth': '请先勾选授权确认', 'atk.need_target': '请先选择一个目标', 'atk.fail': '失败：',
       'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.offline': '连接断开',
@@ -151,7 +152,8 @@
       'atk.detect': 'Deauth detection', 'atk.ch.hint': 'ch (0 = current AP)', 'atk.detect.empty': 'No Deauth/Disassoc frames yet',
       'atk.monitor': 'Frame monitor', 'atk.blespam': 'BLE adv spam', 'atk.ble.m0': 'Mixed rotation (Apple/Android/Samsung/Windows)',
       'atk.ble.m5': 'AirTag / FindMy style', 'atk.ble.m6': 'Random device name spam',
-      'atk.ibeacon': 'iBeacon flood (random UUID)', 'atk.eddystone': 'Eddystone-URL flood', 'atk.connectflood': 'BLE connection flood (connectable adv)', 'atk.drop': 'BLE drop (connect & disconnect)', 'atk.adv': 'Advanced options (pre-filled, usually not needed)',
+      'atk.ibeacon': 'iBeacon flood (random UUID)', 'atk.eddystone': 'Eddystone-URL flood', 'atk.connectflood': 'BLE connection flood (connectable adv)', 'atk.drop': 'BLE drop (connect & disconnect)', 'atk.jammer': 'BLE jammer (min-interval adv flood)', 'atk.adv': 'Advanced options (pre-filled, usually not needed)',
+      'spec.title': '2.4GHz spectrum (channel activity)', 'spec.start': 'Start spectrum', 'spec.running': 'Scanning…', 'spec.done': 'Done', 'spec.idle': 'Idle', 'spec.offline': 'Disconnected',
       'atk.note': 'Only one radio task (scan / attack / monitor) can run at a time; others report busy. Changing channel or starting the portal AP will briefly drop the WebUI hotspot. Wi-Fi scan results feed the Target dropdown.',
       'atk.need_auth': 'Tick the authorization box first', 'atk.need_target': 'Select a target first', 'atk.fail': 'Failed: ',
       'atk.st.idle': 'Idle', 'atk.st.run': 'Running', 'atk.st.done': 'Done', 'atk.st.sending': 'Sending', 'atk.st.offline': 'Disconnected',
@@ -228,7 +230,8 @@
       'atk.detect': 'Deauth 検出', 'atk.ch.hint': 'チャネル（0 = 現在の AP）', 'atk.detect.empty': 'Deauth/Disassoc フレームなし',
       'atk.monitor': '全フレーム監視', 'atk.blespam': 'BLE アドバタイズ連投', 'atk.ble.m0': '混在ローテーション（Apple/Android/Samsung/Windows）',
       'atk.ble.m5': 'AirTag / FindMy 風', 'atk.ble.m6': 'ランダム端末名スパム',
-      'atk.ibeacon': 'iBeacon フラッド（ランダム UUID）', 'atk.eddystone': 'Eddystone-URL フラッド', 'atk.connectflood': 'BLE コネクションフラッド（接続可能広告）', 'atk.drop': 'BLE 切断攻撃（接続して即切断）', 'atk.adv': '詳細オプション（既定値で動作します）',
+      'atk.ibeacon': 'iBeacon フラッド（ランダム UUID）', 'atk.eddystone': 'Eddystone-URL フラッド', 'atk.connectflood': 'BLE コネクションフラッド（接続可能広告）', 'atk.drop': 'BLE 切断攻撃（接続して即切断）', 'atk.jammer': 'BLE ジャマー（最小間隔で広告連投）', 'atk.adv': '詳細オプション（既定値で動作します）',
+      'spec.title': '2.4GHz スペクトラム（チャネル活動）', 'spec.start': 'スペクトラム開始', 'spec.running': 'スキャン中…', 'spec.done': '完了', 'spec.idle': '待機', 'spec.offline': '切断',
       'atk.note': '無線を使用するタスク（スキャン/攻撃/監視）は同時に 1 つだけ実行できます（他は busy）。チャネル変更やポータル AP 起動で WebUI のホットスポットは一時的に切断されます。',
       'atk.need_auth': '先に許可確認にチェックしてください', 'atk.need_target': '先にターゲットを選択してください', 'atk.fail': '失敗：',
       'atk.st.idle': '待機', 'atk.st.run': '実行中', 'atk.st.done': '完了', 'atk.st.sending': '送信中', 'atk.st.offline': '切断',
@@ -279,7 +282,7 @@
     tab = name;
     pages.forEach(p => { $('page-' + p).hidden = (p !== name); });
     document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('active', a.dataset.tab === name));
-    if (name === 'scan') pollWifi();
+    if (name === 'scan') { pollWifi(); pollSpectrum(); }
     if (name === 'ble') pollBle();
     if (name === 'attack') { buildTargets(); pollAttack(); if (!wifiData) pollWifi(); }
     if (name === 'settings') loadSettings();
@@ -326,7 +329,7 @@
       if (sysWasOffline) {
         sysWasOffline = false;
         /* 重连成功：立刻刷新当前页数据，让用户看到最新信息 */
-        if (tab === 'scan') pollWifi();
+        if (tab === 'scan') { pollWifi(); pollSpectrum(); }
         else if (tab === 'ble') pollBle();
         else if (tab === 'attack') pollAttack();
         else if (tab === 'settings') loadSettings();
@@ -537,6 +540,66 @@
   $('ble-q').addEventListener('input', renderBle);
 
 
+  /* ================= 2.4GHz 频谱 ================= */
+  let specPolling = false;
+  function renderSpectrum() {
+    const box = $('spec-bars');
+    if (!box) return;
+    if (!box.children.length) {
+      let h = '';
+      for (let i = 1; i <= 13; i++) {
+        h += '<div class="sb" data-ch="' + i + '"><div class="fill" style="height:1%"></div><div class="ch">' + i + '</div></div>';
+      }
+      box.innerHTML = h;
+    }
+    const sp = specData || {};
+    const bins = sp.bins || [];
+    let max = 10;
+    for (const v of bins) if (v > max) max = v;
+    let total = 0;
+    for (const v of bins) total += v;
+    box.querySelectorAll('.sb').forEach((el, i) => {
+      const v = bins[i] || 0;
+      el.querySelector('.fill').style.height = Math.max(1, Math.round(v / max * 100)) + '%';
+      el.title = 'CH' + (i + 1) + ': ' + v;
+    });
+    const st = $('spec-status');
+    const running = !!sp.running;
+    $('btn-spec').disabled = running;
+    $('btn-spec-stop').hidden = !running;
+    if (specOffline) st.textContent = t('spec.offline');
+    else if (running) st.textContent = t('spec.running') + ' · 总 ' + total;
+    else if (sp.done && total > 0) st.textContent = t('spec.done');
+    else st.textContent = t('spec.idle');
+  }
+  async function pollSpectrum() {
+    if (specPolling) return;
+    specPolling = true;
+    try {
+      const r = await apiFetch('/api/spectrum');
+      if (!r.ok) throw new Error('http');
+      specData = await r.json();
+      specOffline = false;
+      renderSpectrum();
+    } catch (e) {
+      specOffline = true;
+      renderSpectrum();
+    } finally {
+      specPolling = false;
+    }
+  }
+  $('btn-spec').addEventListener('click', async () => {
+    const secs = $('spectrum-secs').value;
+    $('spec-status').textContent = t('spec.running');
+    const res = await atkPost('/api/attack/start', { tool: 'spectrum', secs });
+    if (!res.ok && res.err !== 'busy') atkMsg(t('atk.fail') + (res.err === 'net' ? t('atk.st.offline') : res.err));
+    setTimeout(pollSpectrum, 200);
+  });
+  $('btn-spec-stop').addEventListener('click', async () => {
+    await atkPost('/api/attack/stop', { tool: 'spectrum' });
+    setTimeout(pollSpectrum, 250);
+  });
+
   /* ================= 攻击 / 测试（仅授权网络） ================= */
   let atkData = null;
   let atkOffline = false;
@@ -673,7 +736,7 @@
     setSt('st-blespam', (bs.running ? (t('atk.st.sending') + ' ' + bs.sent + (bs.errors ? ' / ✗' + bs.errors : ''))
       : (bs.done ? t('atk.st.done') + ' · ' + bs.sent : t('atk.st.idle'))) + sfx, bs.running ? 'on' : '');
 
-    for (const k of ['ibeacon', 'eddystone', 'connectflood', 'drop']) {
+    for (const k of ['ibeacon', 'eddystone', 'connectflood', 'drop', 'jammer']) {
       const x = d[k] || {};
       syncBtns(k, x.running);
       let txt;
@@ -725,7 +788,7 @@
     btn.addEventListener('click', async () => {
       const tool = btn.dataset.atk;
       const p = { tool };
-      if (['deauth', 'beacon', 'probeflood', 'authflood', 'portal', 'blespam', 'ibeacon', 'eddystone', 'connectflood', 'drop'].includes(tool)) {
+      if (['deauth', 'beacon', 'probeflood', 'authflood', 'portal', 'blespam', 'ibeacon', 'eddystone', 'connectflood', 'drop', 'jammer'].includes(tool)) {
         if (!$('atk-auth').checked) { atkMsg(t('atk.need_auth')); return; }
         p.authorized = '1';
       }
@@ -761,7 +824,7 @@
         p.mode = $('blespam-mode').value;
         p.secs = $('blespam-secs').value;
       }
-      if (tool === 'ibeacon' || tool === 'eddystone' || tool === 'connectflood' || tool === 'drop') {
+      if (tool === 'ibeacon' || tool === 'eddystone' || tool === 'connectflood' || tool === 'drop' || tool === 'jammer') {
         p.secs = $(tool + '-secs').value;
       }
       atkMsg('');
@@ -799,7 +862,7 @@
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      if (tab === 'scan') pollWifi();
+      if (tab === 'scan') { pollWifi(); pollSpectrum(); }
       else if (tab === 'ble') pollBle();
       else if (tab === 'attack') pollAttack();
     }, refreshMs);
@@ -969,7 +1032,7 @@
 
   /* ================= 启动 ================= */
   window.addEventListener('online', () => {
-    if (tab === 'scan') pollWifi();
+    if (tab === 'scan') { pollWifi(); pollSpectrum(); }
     else if (tab === 'ble') pollBle();
     else if (tab === 'attack') pollAttack();
     else if (tab === 'settings') loadSettings();
@@ -978,7 +1041,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       pollSys();
-      if (tab === 'scan') pollWifi();
+      if (tab === 'scan') { pollWifi(); pollSpectrum(); }
       else if (tab === 'ble') pollBle();
       else if (tab === 'attack') pollAttack();
     }

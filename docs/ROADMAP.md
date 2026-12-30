@@ -80,3 +80,4 @@
 
 **验收**：新增一块板子只需加一个 `boards/<id>.json` + 配置，CI 自动出固件。
 - [x] v0.8.1 重连修复：前端请求超时+防并发、断线恢复自动刷新并提示「已重新连接」、`online` 事件重拉；设置页 LED 亮度独立分组
+- [x] v0.9.0 对标 ESP32-DIV / nRFBox：新增 `wifi.spectrum`（2.4GHz 频谱柱状图）、`ble.jammer`（BLE 广播阻塞）、WebUI 扫描页频谱卡片、桌面 1.6.0；列出硬件外设类功能（Sub-GHz/IR/RFID/GPS/nRF24 Zigbee 等）无法在 C5 单板实现

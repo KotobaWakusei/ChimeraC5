@@ -107,3 +107,11 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 设置页新增独立「板载 LED 状态灯」分组（亮度 `led_bright` 0–100，保存即生效）。
 - 产物：`chimera-c5.bin` 1,571,888 B sha256 `0f707078932aabbb7b3a94c3683344e15d2cc43ca51dd5daec5dceb0bc84c473`；`merged-chimera-c5.bin` 1,637,424 B sha256 `df9bfbcbc0bc05d99b046f8cda8ca09ddea661b157bcfac5244c6a4ae9a48639`。
 - 桌面端无改动（仍为 1.5.0），固件为唯一变更。
+
+## v0.9.0-allinone 构建记录（2026-12-30）
+
+- 新增 `components/mod_spectrum`（`wifi.spectrum`，2.4GHz 13 信道频谱，promiscuous 回调按信道计数 + 1s 指数平滑，`GET /api/spectrum`）。
+- `mod_ble_extra` 新增 `ble.jammer`（非连接广播 20ms 最小间隔，随机 26B 厂商负载，37/38/39 信道）；`mod_ble_spam` AirTag 模式负载上限修为 26B（避免超 31B 广播上限）。
+- WebUI 扫描页新增频谱柱状图卡片；攻击页 BLE 分类新增 BLE 广播阻塞卡片；桌面软件 1.6.0 新增对应卡片与标签。
+- 产物：`chimera-c5.bin` 1,579,936 B sha256 `56cc2f1c5d23a33d8072da4a5f48e30759be648c9f582812bcc8e71061e4b9b0`；`merged-chimera-c5.bin` 1,645,472 B sha256 `28ecdc49effa97b66cc407d4eb98868dba1aeaaf7759c270041fb3849224caff`。
+- 未移植（C5 单板硬件不支持）：Sub-GHz / IR / RFID-NFC / GPS / nRF24 128 信道频谱与硬件干扰 / Zigbee ProtoKill / BLE HID Rubber Ducky / GATT Explorer / WPS·ARP·Karma。

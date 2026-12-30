@@ -332,6 +332,13 @@ run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数�
 - **蓝牙页同样受益**：断开期间显示「连接断开，正在重连…」，重连后恢复列表与状态。
 - **板载 LED**：设置页新增独立「板载 LED 状态灯」分组，可调亮度 0–100%（保存后立即生效，NVS `led_bright`）。
 
+
+### 4.4.3 v0.9.0 新增：对标 ESP32-DIV / nRFBox 的功能整合
+
+- **`wifi.spectrum`（2.4GHz 频谱分析）**：WebUI 扫描页新增 13 信道柱状图卡片（`GET /api/spectrum`，每秒采样，`run wifi.spectrum [secs]`，被动接收），每信道驻留 120ms 计数并做指数平滑；不发送任何帧。
+- **`ble.jammer`（BLE 广播阻塞）**：非连接广播、随机 26 字节厂商负载、20ms 最小间隔持续发送，占满 37/38/39 广播信道；仅授权环境；WebUI/CLI/桌面卡片均可一键启动。**注意：这是高频广播占空，不等同于 nRF24 硬件 jamming，效果有限且未上板实测。**
+- **对比 ESP32-DIV / nRFBox 的硬件外设功能**（Sub-GHz / IR / RFID/NFC / GPS / nRF24 128 通道频谱 / Zigbee ProtoKill / nRF24 硬件干扰 / BLE HID Rubber Ducky / GATT Explorer / WPS·ARP·Karma 等）需要额外射频芯片或 STA 入网，ESP32-C5 单板无法实现，未移植。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。
