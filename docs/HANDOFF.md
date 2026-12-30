@@ -177,3 +177,46 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - ℹ️ 本机（Windows，无 ESP-IDF / 编译器 / WSL）无法 `idf.py build`；以上结果由 push main 自动触发的 CI（`.github/workflows/firmware.yml`）给出。
 - 未上板：节拍、Beacon 池效果、BLE drop/connectflood 状态机、Evil Portal 信道修复均只经过代码审查 / CI 编译，需实机复测。
 - 兼容性：`/api/attack/status` 字段、WebUI、桌面软件解析不变；`info` 的 `ver` 变为 `0.10.0-attackopt`。
+
+## v0.11.x 实机攻击测试与修复（2026-12-30/31，ESP32-C5 rev v1.2，COM5 USB Serial/JTAG）
+
+> 本轮起开始真实上板：Windows 主机（无 IDF）+ GitHub Actions 构建 + 下载 artifact + `python -m esptool ... write_flash 0x0 merged-chimera-c5.bin` 直接刷 COM5（esptool 因中文用户名路径报 `[Errno 22]`，固件先拷到 `C:\ProgramData\ChimeraC5\` 后刷写正常）。
+> 测试对象仅限自有设备：本机 SoftAP `ac:a2:6a:24:1e:e5`（信道 6）、不存在的 dummy BSSID（吞吐探针）、BLE 周边设备（短时 2–3s）。未对任何第三方 AP 发起测试。
+
+### v0.10.0 首次上板（CI artifact 18255876422）
+
+- 已刷入并启动：`info` → `ver=0.10.0-attackopt`，heap ≈ 123 KB。
+- Beacon（6 信道, 2s, 20ms）与 Probe（2s, 10ms）正常结束，无驱动报错。
+- **Deauth 0 发送**：2s 运行 1s 时 `EVT:deauth.stat:{"sent":0,"failed":204}`；串口 `E wifi:unsupport frame type: 0c0`、`W deauth: 80211_tx failed: ESP_ERR_INVALID_ARG`。**Auth flood** 同样：`unsupport frame type: 0b0`。
+  - 根因：ESP-IDF v5.5.4 的 ESP32-C5 官方 `libnet80211.a` 中 `ieee80211_raw_frame_sanity_check` 只放行 Beacon(0x80)、Probe Req/Resp(0x40/0x50)、Action(0xD0)，拒绝 Deauth(0xC0) / Auth(0xB0)。此前固件每秒约 200 次重试并刷错误日志，永远 sent=0。
+- BLE：`ble.spam 0 2`、`ble.ibeacon 2`、`ble.eddystone 2`、`ble.connectflood 2`、`ble.drop 2`、`ble.jammer 2` 全部 `done`（无统计数字段，未能判断真实发送数）；`ble.drop 2` 实际耗时约 2.93s。
+- Evil Portal：`run evilportal --authorized` → `EVT:evilportal.state:running`，`status evilportal` = running → `stop evilportal` → `EVT:task.state:done`，日志 `evil portal started` / `evil portal stopped, AP restored`，状态 done。
+
+### v0.11.0-c5tx（commit `35f4362`，CI run `52788431920`，artifact `18257336603`）
+
+- 产物：`chimera-c5.bin` 1,585,552 B（0x183190，sha256 `baf125409dff461d2eb57dcaafaee44b84e3ce41fb8a1fc3806d2cc719f080b1`）；`merged-chimera-c5.bin` 1,651,088 B（0x193190，sha256 `f3b14360262ae50d80cf43a754be003719601f273feffe909a282ef107458576`）。
+- CI 新增步骤：构建前运行 `python tools/patch_c5_tx.py`，对容器内 `$IDF_PATH/components/esp_wifi/lib/esp32c5/libnet80211.a` 做 1 字节补丁（0xD0→0xC0，社区 Deauth-only 变体），自动备份 `.orig`，`--check/--revert` 可校验/回滚；补丁仅作用于 CI 本地 SDK，不入库二进制。
+- 实机结果（v0.11.0）：
+  - **Deauth 2.4G 生效**：自有 SoftAP 目标，2s → 1s 时 `sent=204`，最终 `sent=400, failed=0`（20ms×4 帧 ×100 轮 = 400，节拍准确）。
+  - Authflood 仍被拒（0xB0 不在放行表）：快速失败生效，约 0.38s 结束，`EVT:authflood.unsupported`，4 帧失败后停止（不再刷屏）。
+  - Beacon 2s@20ms → `51`（1s）/`100`（终值），failed=0；Probe 2s@10ms → `101`/`200`，failed=0。
+  - BLE 终值计数：`ble.spam` 20/0，`ble.ibeacon` 20/0，`ble.eddystone` 20/0，`ble.connectflood` 20/0，`ble.jammer` 91/0（sent/errors）；`ble.drop 2` 实际 3.89s（bug，见下）。
+- 发现 bug：`ble.drop` 连接等待循环不看 `end_us`，2s 任务被 2.5s connect 超时拖到 3.89s。
+
+### v0.11.1-c5tx（commit `146e068`，CI run `52789582507`，artifact `18257326637`）
+
+- 产物：`chimera-c5.bin` 1,585,664 B（0x183200，sha256 `5c8b308294a817222db5df084f72351ac6fe340759109e47dba68d9ee6755875`）；`merged-chimera-c5.bin` 1,651,200 B（0x193200，sha256 `59fc5cce9804ae0b3c9aa288a18fcce1c27964e6dd947e934cf22ac8f03669ad`）。
+- 补丁升级为 2 字节（`tools/patch_c5_tx.py`）：`addi a3,zero,0xD0; beq a5,a3,allow` → `addi a3,zero,0xB0; bgeu a5,a3,allow`，放行 0xB0..0xF0 管理子类型（Auth 0xB0 / Deauth 0xC0 / Action 0xD0 / Action-NoAck 0xE0），Beacon/Probe 分支不动。需用 12 字节唯一模式 `9306000d638cd702b7060000` 定位（短模式在库中出现 2 次，已改用 12 字节）。
+- 实机结果（v0.11.1）：
+  - Deauth 2.4G：`204`@1s / `400` 终值，failed=0。**5G**：对自有 BSSID 在 36 信道发 1s → `sent=200, failed=0`（仅验证驱动放行，未对任何真实 5G AP 测试）。
+  - **Authflood**：不再被帧类型检查拒绝，但 2s 仅 `sent=63, failed=337`（1s 时 47/153），失败原因是 `ESP_ERR_NO_MEM`（并非 ESP_ERR_INVALID_ARG）。换 dummy BSSID 02:00:00:00:00:01 结果相同（49/155@1s，63/337 终值）→ 不是本机 SoftAP 回环响应导致，而更像驱动对伪造 SA Auth 帧的 TX/状态资源限制（前 ~47 帧后开始大量失败）。**暂记为部分可用，待做 NO_MEM 退避或降低 burst。**
+  - `ble.drop` 时限修复：2s → 2.38s（sent=1/errors=0/events=1）；3s → 3.38s（sent=0/errors=1/events=0，连接超时被 end_us 取消）。不再超出时限 ~1.9s。
+  - 其余工具与 v0.11.0 同（BLE/Beacon/Probe 的 sent 计数均正常）。
+- 桌面软件 1.6.1（`tools/desktop/chimera_ctl.py` 与 WebUI 内嵌副本一致修改）：`task.state:"error"` 现在会清除运行中标记并显示「出错（驱动拒绝或初始化失败）」；CI `desktop-builds` run `52788431899`（commit `35f4362`）windows/linux 均 success。
+
+### 仍待办
+
+- 修改 `docs/USAGE.md` 的 Deauth/Authflood 说明：**本地直接 `idf.py build` 不打补丁时 C5 会 fail-fast**；需先 `python tools/patch_c5_tx.py` 再 build（CI 已自动执行）。补丁只针对 IDF v5.5.4 的 esp32c5 库，升级 IDF 后脚本会拒绝未知布局。
+- Authflood 的 NO_MEM：尝试 `ESP_ERR_NO_MEM` 时短暂退避（1–3ms）/降低 burst 或重试单帧，看成功数能否提高；然后找第二台授权 AP（不要用邻居网络）做真实对端验证。
+- 上板复测 v0.10.0 的 Evil Portal 修复（v0.11.x 代码未改该模块）；尝试把 PC 临时连接到 `ChimeraC5-1EE4` 验证 WebUI `/api/attack/status` 新计数与页面。
+- 实机已确认：Beacon/Probe/BLE 发送计数与节拍正常；`ble.drop` 只统计到一次成功连接（周边 BLE 设备），未验证对端真的断链。

@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化，v0.10.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁，v0.11.1）
 
-> 适用版本：`0.10.0-attackopt`（commit 见仓库 main 分支）
+> 适用版本：`0.11.1-c5tx`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -355,6 +355,47 @@ run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数�
 - **Evil Portal 健壮性**：切 2.4G 后显式 `radio_core_set_channel()` 把射频设到 AP 信道（否则可能停在默认信道 1）；stop / 启动失败 / DNS 任务 socket/bind 失败统一走 `radio_core_restore_default_ap()`，DNS 任务起不来时不会再把 `Free_WiFi` 开放热点留在空中；`dns_queries` / `http_hits` / 凭据读取加锁；DNS 失败输出 `EVT:task.state:{"tool":"evilportal","state":"error"}`。
 - **版本**：固件 `info` 的 `ver` 变为 `0.10.0-attackopt`，WebUI 静态资源缓存串更新为 `?v=0.10.0`。
 - **构建验证**：GitHub Actions `firmware-builds` run `52786122295`（commit `b92896b`，ESP-IDF v5.5.4 / esp32c5）通过；`chimera-c5.bin` 1,583,360 B、`merged-chimera-c5.bin` 1,648,896 B。未上板实测。
+
+### 4.4.5 v0.11.x 实机结果与 C5 原始帧 TX 补丁（`0.11.1-c5tx`）
+
+> **先看结论**：ESP32-C5 官方 `libnet80211.a` 不放行 Deauth(0xC0) / Open Auth(0xB0) 的 `esp_wifi_80211_tx()` 原始帧。v0.11 起：
+> - **未打补丁**：首个整轮全部被 `ESP_ERR_INVALID_ARG` 拒绝即快速失败（4 帧后停），输出 `EVT:deauth.unsupported` / `EVT:authflood.unsupported`，不再整段时长刷 `wifi:unsupport frame type` 日志；
+> - **打过补丁的构建**（CI 自动）：Deauth 2.4G/5G 正常；Authflood 仅部分成功（见下）；Beacon/Probe/BLE 不受影响。
+
+**构建补丁**（只改本机 SDK，仓库不存二进制）
+
+```bash
+. $IDF_PATH/export.sh
+python tools/patch_c5_tx.py            # 默认改 $IDF_PATH/components/esp_wifi/lib/esp32c5/libnet80211.a
+python tools/patch_c5_tx.py --check    # 检查：可打 / 已打 / 不支持
+python tools/patch_c5_tx.py --revert   # 从 .orig 恢复
+idf.py build
+```
+
+- `tools/patch_c5_tx.py` 把 `ieee80211_raw_frame_sanity_check()` 中的 `addi a3,zero,0xD0; beq a5,a3,allow`（只放行 Action）改成 `addi a3,zero,0xB0; bgeu a5,a3,allow`：放行管理子类型 `0xB0..0xF0`（Auth 0xB0 / Deauth 0xC0 / Action 0xD0 / Action-NoAck 0xE0），Beacon(0x80) 与 Probe Req/Resp(0x40/0x50) 分支不动。共改 2 字节，自动备份 `.orig`。
+- 仅针对 ESP-IDF **v5.5.4** 的 `esp32c5/libnet80211.a`：用 12 字节唯一模式 `9306000d638cd702b7060000` 定位，`--check` 可先验证；升级 IDF 后布局未知时脚本会拒绝（不会误改）。
+- GitHub Actions `.github/workflows/firmware.yml` 在 Build 前自动执行补丁；本地直接 `idf.py build` 不打补丁时，Deauth/Authflood 会走 fail-fast（`sent=0`，状态/事件会显示 unsupported），其余工具正常。
+- 只允许用于自有或已获书面授权的网络；补丁改的是本机 SDK 构建产物，本仓库不分发打过补丁的库文件。
+
+**新增串口统计事件**（累计值，用于上位机/脚本验证；字段名与 `/api/attack/status` 对应）
+
+| 事件 | JSON 字段 | 说明 |
+|---|---|---|
+| `EVT:deauth.stat` / `EVT:authflood.stat` | `sent, failed` | 每秒一次 + 结束时一次（v0.11 起终值必打） |
+| `EVT:beacon.stat` / `EVT:probeflood.stat` | `sent, failed` | v0.11 起每秒 + 结束（之前没有） |
+| `EVT:ble.spam.stat` | `sent, errors` | 结束时一次 |
+| `EVT:ble.ibeacon.stat` / `ble.eddystone.stat` / `ble.connectflood.stat` / `ble.drop.stat` / `ble.jammer.stat` | `sent, errors, events` | 结束时一次（drop 的 `sent` 只在成功连接时自增，失败计 `errors`） |
+| `EVT:<tool>.unsupported` | `err` | 驱动拒绝原始帧时的快速失败提示（deauth/authflood/beacon/probeflood） |
+
+**v0.11.1 实机结果（ESP32-C5 rev v1.2，COM5，已刷 CI 产物）**
+
+- **Deauth**：2.4G 自有 SoftAP 目标 2s（burst=4，interval=20ms）→ 1s 时 `sent=204`，终值 `sent=400, failed=0`；5G 36 信道 1s → `sent=200, failed=0`（5G 仅验证驱动放行，未对真实 5G AP 测试）。
+- **Authflood**：补丁后不再被帧类型拒绝，但 2s 仅 `sent=63, failed=337`（1s 时 47/153），失败码 `ESP_ERR_NO_MEM`；换 dummy BSSID 结果相同（49/155@1s、63/337 终值）。**现状：部分可用**；前 ~47 帧后驱动进入 NO_MEM，疑似 TX/状态资源限制，后续计划加 NO_MEM 退避或降低 burst。
+- **Beacon**：2s@20ms → 51@1s / 100 终值，failed=0。**Probe**：2s@10ms → 101@1s / 200 终值，failed=0。
+- **BLE**（2s）：`ble.spam` 20/0、`ble.ibeacon` 20/0、`ble.eddystone` 20/0、`ble.connectflood` 20/0、`ble.jammer` 91/0（sent/errors）；`ble.drop` 2s 运行 2.38s（sent=1/errors=0/events=1），3s 运行 3.38s（0/1/0）。修复了 v0.11.0 中 `ble.drop` 2s 被 connect 超时拖到 3.89s 的问题。
+- **Evil Portal**（v0.10.0 实测，v0.11 未改该模块）：`run evilportal --authorized` → running，`stop evilportal` → done 且日志 `evil portal stopped, AP restored`。
+- **桌面软件 1.6.1**：识别 `task.state:"error"`（BLE 初始化失败）并清除运行标记、显示「出错（驱动拒绝或初始化失败）」。CI `desktop-builds` run `52788431899`（commit `35f4362`）Windows/Linux 均构建成功。
+- **CI 构建**：v0.11.0 run `52788431920`（commit `35f4362`，artifact `18257336603`；app 1,585,552 B / merged 1,651,088 B）与 v0.11.1 run `52789582507`（commit `146e068`，artifact `18257326637`；app 1,585,664 B / merged 1,651,200 B）均 success，无编译警告。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

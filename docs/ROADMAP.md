@@ -82,3 +82,4 @@
 - [x] v0.8.1 重连修复：前端请求超时+防并发、断线恢复自动刷新并提示「已重新连接」、`online` 事件重拉；设置页 LED 亮度独立分组
 - [x] v0.9.0 对标 ESP32-DIV / nRFBox：新增 `wifi.spectrum`（2.4GHz 频谱柱状图）、`ble.jammer`（BLE 广播阻塞）、WebUI 扫描页频谱卡片、桌面 1.6.0；列出硬件外设类功能（Sub-GHz/IR/RFID/GPS/nRF24 Zigbee 等）无法在 C5 单板实现
 - [x] v0.10.0 攻击实现优化（`0.10.0-attackopt`）：deauth/authflood/probeflood/beacon 绝对时间固定节拍；统计批量加锁；修复 stop/start 竞争与同 owner claim 误释放；Beacon 24 槽位伪 AP 池（每身份 16 帧）；BLE connectflood 等断连回调、BLE drop 等连接回调并用 active 标志（修复 conn_handle=0）；Evil Portal 设 AP 信道与失败恢复。详见 `docs/USAGE.md` 4.4.4
+- [x] v0.11.0/v0.11.1 实机迭代（`0.11.1-c5tx`）：COM5 上板确认 C5 官方库拒绝 0xC0/0xB0 原始帧 → fail-fast + `EVT:*.stat` 统计事件；`tools/patch_c5_tx.py` 构建期 2 字节补丁放行 0xB0..0xF0；Deauth 2.4G 2s 400 帧 0 失败、5G 1s 200 帧 0 失败；Authflood 部分可用（63/337，NO_MEM 待优化）；修复 ble.drop 超时；桌面 1.6.1。详见 `docs/USAGE.md` 4.4.5 与 `docs/HANDOFF.md`
