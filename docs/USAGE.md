@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描，v0.12.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描，v0.12.2）
 
-> 适用版本：`0.12.0-buttons`（commit 见仓库 main 分支）
+> 适用版本：`0.12.2-c5auth`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -432,6 +432,17 @@ idf.py build
 - v0.11.3（commit `4e59fed`，CI run `52791785439` success）Authflood `ESP_ERR_NO_MEM` 时停止本轮并按 20→40→80→160→200ms 指数退避：v0.12.0 实测 2s `sent=62, failed=57`（对比 v0.11.1 的 63/337），成功帧数不变、白失败尝试大幅减少。
 - v0.11.4（commit `c49b78c`，CI run `52793104587` success）为临时 `btnprobe` 固件，完成 GPIO28 探测后已由 v0.12.0 的真实按键实现替换。
 - v0.12.0（commit `57e0cae`，CI run `52795083244` success，artifact `18258833397`）：`chimera-c5.bin` 1,594,192 B（sha256 `02e0f3d74504546cb04d826881ba63b0b993cebe6261096092da6be2b5bc0351`）；`merged-chimera-c5.bin` 1,659,728 B（sha256 `b125727b265c9366f2f26ab7893587d437bb925114a2a8c6afbc368479940594`）。已刷入 COM5 实测通过。
+
+### 4.4.7 v0.12.1/v0.12.2 Authflood NO_MEM 冷却与接口对比（`0.12.2-c5auth`，当前已刷）
+
+- **v0.12.1 试验（commit `c50e7d0`，CI run `52800012837` success）**：把 `wifi.authflood` 改成 `WIFI_IF_STA` + 手动 802.11 序号（`en_sys_seq=false`，参考社区做法）。实机 2s Authflood 得到 `sent=69..76 / failed=62..63`，与 v0.12.0 的 AP 接口 `sent=53..70 / failed=62` 接近；**没有明确收益**。
+- **新发现的副作用（两种接口都有）**：Authflood 触发 `ESP_ERR_NO_MEM` 结束后，**立刻**运行 Deauth（同一驱动 TX 资源）只能得到 `sent=21, failed=179`（错误码 `ESP_ERR_NO_MEM`，不是帧类型问题）；空闲等待约 3 秒后 Deauth 恢复 `sent=200, failed=0`。
+- **v0.12.2 修复（commit `7976af5`，CI run `52801331896` success，artifact `18260474066`）**：
+  - Authflood 回退到 `WIFI_IF_AP` + `en_sys_seq=true`（STA 变体无收益，不保留）。
+  - Authflood 若发生过 `ESP_ERR_NO_MEM`，在释放射频锁前**最多冷却 3 秒**（100ms 步进、`stop` 可提前打断），让驱动回收 TX 资源；然后才恢复 AP 并释放锁。串口 `EVT:authflood.stat` 终值先打印，`EVT:task.state:"done"` 在冷却之后。
+  - 实机验证：`run wifi.authflood ... 2` 实际耗时 **4.98s**（2s 发送 + 约 3s 冷却），`sent=72, failed=62`；**结束瞬间立刻**运行 Deauth 1s → `sent=200, failed=0`（修复前为 21/179）。不触发 NO_MEM 的正常结束（如被 cancel 或全程成功）不冷却。
+- 仍为部分可用：Authflood 受驱动 TX 资源限制，2s 约 70 帧成功；NO_MEM 退避+冷却已避免“白失败堆积”和“连累下一个工具”。
+- v0.12.2 产物：`chimera-c5.bin` 1,594,240 B（sha256 `32860f0175c963ef89a84dd7ee32174d5c3eab8dc657aa2e3769ba66518c2e8c`）；`merged-chimera-c5.bin` 1,659,776 B（sha256 `40f5824ab170c308dfba12294ca52cda54258569b560da792a652959659f6c17`）。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

@@ -262,3 +262,16 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 未专门实测“自动扫描进行中按 BOOT 打断扫描再开信标”的路径（代码已处理 stop+等待）；`boot_scan` 改动的“保存即生效”未做（文档说明重启生效）。
 - 桌面软件 1.6.1 的设置页还没有 `boot_scan` 字段/按键说明（它只更新固定字段，忽略新增 JSON 字段不会坏）。
 - 上轮遗留：Authflood 真实对端验证、WebUI `/api/attack/status` 页面实测、Evil Portal 新修复复测。
+
+## v0.12.1/v0.12.2 Authflood 接口对比与 NO_MEM 冷却（2026-12-31 凌晨，COM5）
+
+- **v0.12.1-c5auth（`c50e7d0`，CI run `52800012837` success）**：Authflood 改用 `WIFI_IF_STA` + 手动 seq、`en_sys_seq=false`（参考社区 C5 deauther 做法）。
+  - 实机 2s：`sent=69..76, failed=62..63`（v0.12.0 AP 接口为 `sent=53..70, failed=62`）→ 差别不大、无明确收益。
+  - 新发现：在 Authflood 结束后**立刻**运行 Deauth 1s，两种接口的版本都只有 `sent=21, failed=179`，错误 `ESP_ERR_NO_MEM`；等 3s 后再跑 Deauth 恢复 `sent=200, failed=0`。注意：这与“帧类型被拒”无关，是 Authflood 的 NO_MEM 留下的 TX 资源耗尽，会连累紧接的下一个工具。
+- **v0.12.2-c5auth（`7976af5`，CI run `52801331896` success，artifact `18260474066`）**：
+  - Authflood 回退到 `WIFI_IF_AP` + `en_sys_seq=true`（保留 v0.11.3 退避）。
+  - 若 Authflood 曾发生 `ESP_ERR_NO_MEM`，在仍持有射频锁时最多冷却 3s（100ms 步进、`stop` 可提前打断），再 restore AP 并释放锁；`EVT:task.state:"done"` 在冷却后发出。
+  - 实测：Authflood 2s 任务总耗时 **4.98s**（2s 发送 + 3s 冷却），`EVT:authflood.stat` 终值 `sent=72, failed=62`；**刚 done 立刻** Deauth 1s → `sent=200, failed=0`（修复前 21/179）。未触发 NO_MEM 时不冷却。
+  - 回归：v0.12.1 上 fresh deauth 1s = 200/0；v0.12.2 上同样 200/0；BOOT/开机扫描代码未动。
+  - 产物：`chimera-c5.bin` 1,594,240 B sha256 `32860f0175c963ef89a84dd7ee32174d5c3eab8dc657aa2e3769ba66518c2e8c`；`merged` 1,659,776 B sha256 `40f5824ab170c308dfba12294ca52cda54258569b560da792a652959659f6c17`。**已刷入 COM5（当前板上版本 0.12.2-c5auth，boot_scan=1，空闲无任务）**。
+- 仍未解决：Authflood 成功帧率（2s ~72 帧）仍受驱动资源上限；未对真实第二台授权 AP 验证。

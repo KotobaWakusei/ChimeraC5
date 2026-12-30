@@ -85,3 +85,4 @@
 - [x] v0.11.0/v0.11.1 实机迭代（`0.11.1-c5tx`）：COM5 上板确认 C5 官方库拒绝 0xC0/0xB0 原始帧 → fail-fast + `EVT:*.stat` 统计事件；`tools/patch_c5_tx.py` 构建期 2 字节补丁放行 0xB0..0xF0；Deauth 2.4G 2s 400 帧 0 失败、5G 1s 200 帧 0 失败；Authflood 部分可用（63/337，NO_MEM 待优化）；修复 ble.drop 超时；桌面 1.6.1。详见 `docs/USAGE.md` 4.4.5 与 `docs/HANDOFF.md`
 - [x] v0.11.2/v0.11.3：Authflood SA 池试验无效已回退；NO_MEM 指数退避实测 2s 62 成功/57 失败（原 63/337）
 - [x] v0.12.0 按键与开机扫描（`0.12.0-buttons`）：实测 BOOT=GPIO28 低有效（RESET=CHIP_EN 不可编程）；按 BOOT 开/关不限时 Beacon（最强 2.4GHz AP 信道）；新增 `boot_scan` 设置（默认 1）开机自动顺序扫描 WiFi+BLE，可在 WebUI 设置「开机与按键」或 `set boot_scan 0` 关闭；CLI/API/WebUI/i18n 同步；已刷 COM5 实测。详见 `docs/USAGE.md` 4.4.6
+- [x] v0.12.1/v0.12.2 Authflood：STA 接口试验无收益回退；发现 Authflood NO_MEM 会连累紧接的 Deauth（21/179 → 等 3s 恢复 200/0）；加 3s NO_MEM 冷却后 Authflood 2s 结束瞬间 Deauth 1s = 200/0；当前已刷 v0.12.2-c5auth。详见 `docs/USAGE.md` 4.4.7
