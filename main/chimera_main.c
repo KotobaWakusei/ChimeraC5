@@ -6,6 +6,7 @@
 #include "nvs_flash.h"
 
 #include "chimera_cmd.h"
+#include "chimera_buttons.h"
 #include "chimera_led.h"
 #include "chimera_tool.h"
 #include "chimera_version.h"
@@ -66,6 +67,9 @@ void app_main(void)
 
     printf("\nChimeraC5 v%s (ESP32-C5)\n", CHIMERA_VERSION_FULL);
     printf("Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看命令。\n\n");
+
+    /* 临时按键探测固件：上电后 5 分钟内打印候选 GPIO 电平变化（按键发现用） */
+    chimera_buttons_probe_start(300);
 
     /*
      * 串口 CLI。
