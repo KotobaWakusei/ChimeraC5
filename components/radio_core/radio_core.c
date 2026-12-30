@@ -287,8 +287,9 @@ void radio_core_tune_max_perf(void)
         }
         ESP_LOGW(TAG, "set_max_tx_power(84) failed: %s", esp_err_to_name(err));
     }
-    ESP_LOGI(TAG, "max perf tuned: ps=NONE, tx_power=%d.25 dBm (raw %d)",
-             (int)s_tx_power_raw, (int)s_tx_power_raw);
+    /* 原始值单位 0.25 dBm：84 -> 21.00 dBm（旧日志把原始值直接当整数部分，打成 "84.25 dBm"） */
+    ESP_LOGI(TAG, "max perf tuned: ps=NONE, tx_power=%d.%02d dBm (raw %d)",
+             (int)s_tx_power_raw / 4, ((int)s_tx_power_raw % 4) * 25, (int)s_tx_power_raw);
 }
 
 int radio_core_get_tx_power_dbm(void)

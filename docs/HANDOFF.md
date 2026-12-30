@@ -144,4 +144,4 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - `run wifi.monitor 6` → `status wifi.monitor` 为 running → `stop wifi.monitor` → `EVT:task.state:{"tool":"wifi.monitor","state":"cancelled"}`，热点仍正常广播。
 - 更早的 v0.9.0 原始构建（`28ecdc49…`）在修复前也确认过 AP 以 **WPA3-Personal (H2E/SAE, CCMP, 2.4G 信道 6)** 广播且可被 Windows 11 以 SAE 关联成功。
 
-**实测注意**：用 pyserial 打开 USB Serial/JTAG 的 COM 口时，DTR/RTS 默认电平会让芯片复位（每次连接后 `info` 的 `up` 重新计时），属正常现象，不是固件崩溃；要保留现场日志请在打开端口后再复位/或使用不拉 DTR/RTS 的串口工具。
+**实测注意**：用 pyserial 打开/关闭 USB Serial/JTAG 的 COM 口时，DTR/RTS 电平变化可能触发芯片复位（表现为 `info` 的 `up` 重新计时或串口出现 ROM 启动日志），属正常现象，不是固件崩溃；要保留现场日志请使用不拉 DTR/RTS 的串口工具或关闭自动复位。
