@@ -118,7 +118,7 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 
 ## v0.9.0 实机验证与修复（2026-12-30，ESP32-C5 rev v1.2，USB Serial/JTAG）
 
-首次真正上板（之前只验证到编译通过），用串口日志定位并修复了 3 个只有上板才会暴露的问题：
+首次真正上板（之前只验证到编译通过），用串口日志定位并修复了 4 个只有上板才会暴露的问题：
 
 1. **开机 boot loop（commit `38bc524`）**：串口反复 `rst:0xc (SW_CPU)`，panic 为
    `ESP_ERROR_CHECK failed: esp_err_t 0x101 (ESP_ERR_NO_MEM) ... chimera_tool_register(&chimera_tool_wifi_spectrum)`。
@@ -131,6 +131,7 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
    `E wifi:Channel number 6 (2G) is not supported in current band mode (5G_only)`，之后热点消失。
    原因：`radio_core_start_ap()` 先 `esp_wifi_set_config(WIFI_IF_AP, ...)`（2.4G 信道）再切 band；5G 扫描后 band 仍是 5G-only，`set_config` 被拒并提前 return，band 没切回 2.4G。
    修复：`components/radio_core/radio_core.c` 调整顺序——先 `radio_core_set_band(RADIO_BAND_2G)`，再 `esp_wifi_set_config`、`esp_wifi_set_channel`。
+4. **WebUI 一直显示「连接断开，正在重连…」（commit `fea7aac`）**：`/api/results` 与 `/api/ble/results` 的 `cw_end_json()` 只补最外层的 `}`，数组 `[` 没有闭合（少了 `]`），浏览器 `r.json()` 解析抛异常 → `pollWifi` / `pollBle` 的 catch 把 `wifiOffline` / `bleOffline` 置 true，即使 Wi-Fi 已连上也一直显示断线。修复：两个 handler 在 `cw_end_json(&w)` 之前补 `cw_printf(&w, "]")`。
 
 **新增 CI**：`.github/workflows/firmware.yml`（`firmware-builds`）——push 到 main 且改动 `main/**`、`components/**`、`CMakeLists.txt`、`sdkconfig.defaults`、`partitions.csv` 或该 workflow 时，在 `espressif/idf:v5.5.4` 容器里 `idf.py set-target esp32c5 && idf.py build`，合并 `merged-chimera-c5.bin` 并上传 artifact `chimera-c5-firmware`（`chimera-c5.bin` / `merged-chimera-c5.bin` / `sha256sums.txt`）。全流程约 3 分钟。
 
