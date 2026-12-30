@@ -169,6 +169,11 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 
 ### 验证状态
 
-- 本机（Windows，无 ESP-IDF / 编译器 / WSL）无法 `idf.py build`；本次以 GitHub Actions `firmware-builds`（ESP-IDF v5.5.4 容器）结果为准（见下节 CI 验证）。
+- ✅ **CI 构建通过**：GitHub Actions `firmware-builds` run `52786122295`（commit `b92896b`，ESP-IDF v5.5.4 容器、esp32c5，job `163387190568` success，1261/1261 步，无编译警告）。
+  - `chimera-c5.bin` = 1,583,360 B（0x182900，app 分区 3MB 剩余 50%），sha256 `ccf81725cf1b1c9ab011bcec8d4c0b6ee42cfd4511e6fdfea4f66f88fad01284`。
+  - `merged-chimera-c5.bin` = 1,648,896 B（0x192900，可从 0x0 直接刷），sha256 `d8799d1e436faf70f75c01a6d77529f84294a1d89d97c3c81a86f34ff89e6055`。
+  - CI artifact `chimera-c5-firmware`（id `18255876422`，保留 30 天），含两个 bin 与 `sha256sums.txt`；也可在 Actions 页面按 run 下载。
+  - 首次 push `5db06ae` 的 CI 失败原因：`ble_gap_connect_cancel` 函数名写错（NimBLE 实际为 `ble_gap_conn_cancel()`），`b92896b` 修正后重新构建通过。
+- ℹ️ 本机（Windows，无 ESP-IDF / 编译器 / WSL）无法 `idf.py build`；以上结果由 push main 自动触发的 CI（`.github/workflows/firmware.yml`）给出。
 - 未上板：节拍、Beacon 池效果、BLE drop/connectflood 状态机、Evil Portal 信道修复均只经过代码审查 / CI 编译，需实机复测。
 - 兼容性：`/api/attack/status` 字段、WebUI、桌面软件解析不变；`info` 的 `ver` 变为 `0.10.0-attackopt`。

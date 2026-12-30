@@ -354,6 +354,7 @@ run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数�
   - 断开后等 DISCONNECT 回调（最长 500ms）。`sent`/`events` 只在成功连上时自增，失败计入 `errors`。
 - **Evil Portal 健壮性**：切 2.4G 后显式 `radio_core_set_channel()` 把射频设到 AP 信道（否则可能停在默认信道 1）；stop / 启动失败 / DNS 任务 socket/bind 失败统一走 `radio_core_restore_default_ap()`，DNS 任务起不来时不会再把 `Free_WiFi` 开放热点留在空中；`dns_queries` / `http_hits` / 凭据读取加锁；DNS 失败输出 `EVT:task.state:{"tool":"evilportal","state":"error"}`。
 - **版本**：固件 `info` 的 `ver` 变为 `0.10.0-attackopt`，WebUI 静态资源缓存串更新为 `?v=0.10.0`。
+- **构建验证**：GitHub Actions `firmware-builds` run `52786122295`（commit `b92896b`，ESP-IDF v5.5.4 / esp32c5）通过；`chimera-c5.bin` 1,583,360 B、`merged-chimera-c5.bin` 1,648,896 B。未上板实测。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
