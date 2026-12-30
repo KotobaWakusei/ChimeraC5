@@ -32,6 +32,14 @@ typedef struct {
     /* --- BLE 扫描 --- */
     uint16_t ble_scan_sec;     /* BLE 被动扫描时长（秒），2-60 */
 
+    /* --- 主动测试参数（v0.7.0 新增，仅授权网络） --- */
+    uint8_t  deauth_burst;        /* 每轮 Deauth 帧数，1-32，默认 4 */
+    uint16_t deauth_interval_ms;  /* 每轮间隔，10-2000 ms，默认 20 */
+    uint8_t  deauth_reason;       /* Deauth reason code，1-127，默认 7 */
+    uint16_t beacon_interval_ms;  /* Beacon 泛洪默认间隔，10-1000 ms，默认 50 */
+    uint16_t ble_spam_ms;         /* BLE 刷屏/广播间隔，10-1000 ms，默认 100 */
+    uint8_t  led_bright;          /* 板载 LED 亮度，0-100%，默认 35（保存后立即生效） */
+
     /* --- WebUI 界面 --- */
     char     ui_lang[8];       /* zh / en / ja，默认 zh */
     uint16_t ui_refresh_ms;    /* 页面轮询刷新间隔（ms），500-5000 */

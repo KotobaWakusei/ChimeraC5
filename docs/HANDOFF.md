@@ -92,3 +92,11 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 分区表：`partitions.csv`（nvs 0x4000、ota_0/ota_1 各 0x300000、storage 0x1F0000）。
 - 许可证 AGPL-3.0；合规提示在 README 末尾。
 - 提交历史：`d2a7265` 初版；`ecf3e6d` 最小 WebUI/BLE/设置；`2b91dd4` fix build；`8adf98e` docs；`119bd00` 全能 WebUI + sysmon + 多语言；本次提交 = v0.3.0 攻击/监听工具集 + WebUI 攻击页 + 最大性能默认。
+## v0.8.0-ble-pack 构建记录（2026-12-30）
+
+- 构建环境：ESP-IDF v5.5.4，目标 esp32c5，`idf.py build` 全量通过（EXIT=0，1259 步）。
+- 产物：`build/chimera-c5.bin` 1,569,776 B（sha256 `1ff8e03c0027de35adc35fc7a0497f04424a8cc83efdf7454152cf1285af39f5`）；`merged-chimera-c5.bin` 1,635,312 B（sha256 `e9a4a61f67a45aee3d4697e85ac155e4e5dca6ca5fcd8596680654950a02b449`）；bootloader 22,128 B；partition-table 3,072 B；ota_data_initial 8,192 B。
+- 合并命令：`python -m esptool --chip esp32c5 merge_bin -o merged-chimera-c5.bin --flash_mode dio --flash_freq 80m --flash_size 8MB 0x2000 bootloader.bin 0x8000 partition-table.bin 0xd000 ota_data_initial.bin 0x10000 chimera-c5.bin`。
+- 构建速度提示：IDF / 工具链放在 `/home/user`（hpvs_fs 虚拟盘）时单个 cc1 大量时间耗在 FUSE 等待（`request_wait_answer`），约 13 obj/min；复制到 `/tmp`（overlay 本地盘）后全量 1259 步约 2.5 分钟。
+- v0.8.0 新增：`ble.spam` mode 5/6；`ble.ibeacon` / `ble.eddystone` / `ble.connectflood` / `ble.drop`（`components/mod_ble_extra`）；WebUI 攻击页 BLE 4 张新卡片 + 参数折叠「高级选项」一键启动；桌面软件 1.5.0 对应卡片；`CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y`。
+- **未上板验证**：v0.6.0–v0.8.0 固件仅通过编译与静态检查，LED / 新攻击工具均未在真实 ESP32-C5 上实测。

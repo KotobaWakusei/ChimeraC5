@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.5.0">
+<link rel="stylesheet" href="/style.css?v=0.8.0">
 </head>
 <body>
 <header id="topbar">
@@ -120,6 +120,7 @@
     </div>
 
     <div class="atk-grid">
+      <div class="atk-sec" data-i18n="atk.sec.wifi">Wi-Fi 主动攻击（仅授权网络）</div>
       <div class="atk-card">
         <div class="atk-head"><b data-i18n="atk.deauth">Deauth 去认证</b><span class="st" id="st-deauth">–</span></div>
         <div class="row">
@@ -152,6 +153,37 @@
       </div>
 
       <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.probeflood">Probe 泛洪</b><span class="st" id="st-probeflood">–</span></div>
+        <div class="row">
+          <input id="probeflood-ch" class="num" type="number" min="1" max="13" value="6" title="信道">
+          <select id="probeflood-mode" class="grow">
+            <option value="0" data-i18n="atk.beacon.m0">随机 SSID</option>
+            <option value="1" data-i18n="atk.beacon.m1">预设 SSID 列表</option>
+          </select>
+          <input id="probeflood-int" class="num" type="number" min="1" max="1000" value="10" title="间隔 ms">
+          <input id="probeflood-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+        </div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="probeflood" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="probeflood" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.probeflood.hint">信道 / 模式 / 间隔 ms / 秒（每帧随机源 MAC）</span>
+        </div>
+      </div>
+
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.authflood">Auth 泛洪</b><span class="st" id="st-authflood">–</span></div>
+        <div class="row">
+          <span class="dim small" data-i18n="atk.authflood.desc">向目标 AP 连发 Open System 认证帧（随机客户端 MAC）</span>
+          <input id="authflood-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+        </div>
+        <div class="row">
+          <button class="btn primary sm" data-atk="authflood" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="authflood" data-i18n="atk.stop" hidden>停止</button>
+          <span class="dim small" data-i18n="atk.secs">秒（0=持续）</span>
+        </div>
+      </div>
+
+      <div class="atk-card">
         <div class="atk-head"><b data-i18n="atk.portal">Evil Portal 钓鱼门户</b><span class="st" id="st-portal">–</span></div>
         <div class="row">
           <button class="btn primary sm" data-atk="portal" data-i18n="atk.start">启动</button>
@@ -161,6 +193,7 @@
         <div id="portal-creds" class="creds"></div>
       </div>
 
+      <div class="atk-sec" data-i18n="atk.sec.mon">Wi-Fi 监听与检测（被动，不发送帧）</div>
       <div class="atk-card">
         <div class="atk-head"><b data-i18n="atk.eapol">EAPOL 握手抓包</b><span class="st" id="st-eapol">–</span></div>
         <div class="row">
@@ -200,6 +233,7 @@
         </div>
       </div>
 
+      <div class="atk-sec" data-i18n="atk.sec.ble">蓝牙（BLE）攻击（仅授权设备）</div>
       <div class="atk-card">
         <div class="atk-head"><b data-i18n="atk.blespam">BLE 广播刷屏</b><span class="st" id="st-blespam">–</span></div>
         <div class="row">
@@ -209,12 +243,46 @@
             <option value="2">Android / Google</option>
             <option value="3">Samsung</option>
             <option value="4">Windows Swift Pair</option>
+            <option value="5" data-i18n="atk.ble.m5">AirTag / FindMy 风格</option>
+            <option value="6" data-i18n="atk.ble.m6">随机设备名广播</option>
           </select>
           <input id="blespam-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
         </div>
         <div class="row">
           <button class="btn primary sm" data-atk="blespam" data-i18n="atk.start">启动</button>
           <button class="btn danger sm" data-atk-stop="blespam" data-i18n="atk.stop" hidden>停止</button>
+        </div>
+      </div>
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.ibeacon">iBeacon 泛洪</b><span class="st" id="st-ibeacon">–</span></div>
+        <div class="row">
+          <input id="ibeacon-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+          <button class="btn primary sm" data-atk="ibeacon" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="ibeacon" data-i18n="atk.stop" hidden>停止</button>
+        </div>
+      </div>
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.eddystone">Eddystone-URL 泛洪</b><span class="st" id="st-eddystone">–</span></div>
+        <div class="row">
+          <input id="eddystone-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+          <button class="btn primary sm" data-atk="eddystone" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="eddystone" data-i18n="atk.stop" hidden>停止</button>
+        </div>
+      </div>
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.connectflood">BLE 连接风暴</b><span class="st" id="st-connectflood">–</span></div>
+        <div class="row">
+          <input id="connectflood-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+          <button class="btn primary sm" data-atk="connectflood" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="connectflood" data-i18n="atk.stop" hidden>停止</button>
+        </div>
+      </div>
+      <div class="atk-card">
+        <div class="atk-head"><b data-i18n="atk.drop">蓝牙连接打断</b><span class="st" id="st-drop">–</span></div>
+        <div class="row">
+          <input id="drop-secs" class="num" type="number" min="0" max="3600" value="30" title="秒（0 = 持续）">
+          <button class="btn primary sm" data-atk="drop" data-i18n="atk.start">启动</button>
+          <button class="btn danger sm" data-atk-stop="drop" data-i18n="atk.stop" hidden>停止</button>
         </div>
       </div>
     </div>
@@ -282,6 +350,30 @@
       </fieldset>
 
       <fieldset class="group">
+        <legend data-i18n="set.group.atk">主动测试参数（仅授权网络，保存后下次启动工具生效）</legend>
+        <div class="grid">
+          <label class="blk"><span data-i18n="set.deauth_burst">Deauth 每轮帧数（1–32）</span>
+            <input name="deauth_burst" type="number" min="1" max="32" step="1" required>
+          </label>
+          <label class="blk"><span data-i18n="set.deauth_interval">Deauth 每轮间隔（ms，10–2000）</span>
+            <input name="deauth_interval_ms" type="number" min="10" max="2000" step="10" required>
+          </label>
+          <label class="blk"><span data-i18n="set.deauth_reason">Deauth reason code（1–127，默认 7）</span>
+            <input name="deauth_reason" type="number" min="1" max="127" step="1" required>
+          </label>
+          <label class="blk"><span data-i18n="set.beacon_interval">Beacon 泛洪默认间隔（ms，10–1000）</span>
+            <input name="beacon_interval_ms" type="number" min="10" max="1000" step="10" required>
+          </label>
+          <label class="blk"><span data-i18n="set.ble_spam_ms">BLE 刷屏广播间隔（ms，10–1000）</span>
+            <input name="ble_spam_ms" type="number" min="10" max="1000" step="10" required>
+          </label>
+          <label class="blk"><span data-i18n="set.led_bright">板载 LED 亮度（0–100%，保存后立即生效）</span>
+            <input name="led_bright" type="number" min="0" max="100" step="1" required>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
         <legend data-i18n="set.group.ui">界面与语言</legend>
         <div class="grid">
           <label class="blk"><span data-i18n="set.ui_lang">界面语言（默认中文）</span>
@@ -319,6 +411,6 @@
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.5.0"></script>
+<script src="/app.js?v=0.8.0"></script>
 </body>
 </html>

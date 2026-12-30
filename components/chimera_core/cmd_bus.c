@@ -3,13 +3,17 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "sdkconfig.h"
 #include "esp_err.h"
 #include "esp_chip_info.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "chimera_led.h"
+#include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "chimera_version.h"
 
@@ -38,11 +42,14 @@ static int cmd_help(int argc, char **argv)
     printf("  info                     打印设备信息（单行 JSON，供上位机探测/解析）\n");
     printf("  get [key]                读取设置（key=value，末行 get: ok）\n");
     printf("  set <key> <value>        修改设置并保存到 NVS（热点项重启后生效）\n");
+    printf("  led [auto|off|on|r g b]  板载 LED：自动状态灯 / 灭 / 常亮 / 固定颜色(0-255)\n");
     printf("  reset                    恢复默认设置并保存\n");
     printf("  reboot                   重启设备\n");
     printf("  keys: ap_ssid ap_pass ap_auth ap_channel ap_max_conn ap_hidden\n");
     printf("        scan_active scan_show_hidden scan_min_ms scan_max_ms\n");
     printf("        ble_scan_sec ui_lang ui_refresh_ms\n");
+    printf("        deauth_burst deauth_interval_ms deauth_reason\n");
+    printf("        beacon_interval_ms ble_spam_ms led_bright\n");
     return 0;
 }
 
@@ -70,10 +77,24 @@ static int cmd_tools(int argc, char **argv)
         printf("(no tools registered)\n");
         return 0;
     }
-    for (int i = 0; i < n; i++) {
-        const chimera_tool_t *t = chimera_tool_get(i);
-        printf("%-16s cat=%-2d caps=0x%02lx  %s\n", t->name, (int)t->category,
-               (unsigned long)t->caps, t->summary != NULL ? t->summary : "");
+    static const char *const cat_names[] = {
+        "Wi-Fi", "BLE", "RF", "DETECT", "WARDRIVE", "SYSTEM",
+    };
+    for (int cat = 0; cat <= (int)CHIMERA_CAT_SYSTEM; cat++) {
+        bool header = false;
+        for (int i = 0; i < n; i++) {
+            const chimera_tool_t *t = chimera_tool_get(i);
+            if ((int)t->category != cat) {
+                continue;
+            }
+            if (!header) {
+                printf("[%s]\n", cat_names[cat]);
+                header = true;
+            }
+            printf("  %-16s caps=0x%02lx%s  %s\n", t->name, (unsigned long)t->caps,
+                   (t->caps & CHIMERA_CAP_ACTIVE) ? " ACTIVE" : "",
+                   t->summary != NULL ? t->summary : "");
+        }
     }
     return 0;
 }
@@ -199,12 +220,21 @@ static int cmd_get(int argc, char **argv)
     if (key == NULL || strcmp(key, "ble_scan_sec") == 0) printf("ble_scan_sec=%u\n", (unsigned)c.ble_scan_sec);
     if (key == NULL || strcmp(key, "ui_lang") == 0) s_print_kv("ui_lang", c.ui_lang);
     if (key == NULL || strcmp(key, "ui_refresh_ms") == 0) printf("ui_refresh_ms=%u\n", (unsigned)c.ui_refresh_ms);
+    if (key == NULL || strcmp(key, "deauth_burst") == 0) printf("deauth_burst=%u\n", (unsigned)c.deauth_burst);
+    if (key == NULL || strcmp(key, "deauth_interval_ms") == 0) printf("deauth_interval_ms=%u\n", (unsigned)c.deauth_interval_ms);
+    if (key == NULL || strcmp(key, "deauth_reason") == 0) printf("deauth_reason=%u\n", (unsigned)c.deauth_reason);
+    if (key == NULL || strcmp(key, "beacon_interval_ms") == 0) printf("beacon_interval_ms=%u\n", (unsigned)c.beacon_interval_ms);
+    if (key == NULL || strcmp(key, "ble_spam_ms") == 0) printf("ble_spam_ms=%u\n", (unsigned)c.ble_spam_ms);
+    if (key == NULL || strcmp(key, "led_bright") == 0) printf("led_bright=%u\n", (unsigned)c.led_bright);
     if (key != NULL &&
         strcmp(key, "ap_ssid") != 0 && strcmp(key, "ap_pass") != 0 && strcmp(key, "ap_auth") != 0 &&
         strcmp(key, "ap_channel") != 0 && strcmp(key, "ap_max_conn") != 0 && strcmp(key, "ap_hidden") != 0 &&
         strcmp(key, "scan_active") != 0 && strcmp(key, "scan_show_hidden") != 0 &&
         strcmp(key, "scan_min_ms") != 0 && strcmp(key, "scan_max_ms") != 0 &&
-        strcmp(key, "ble_scan_sec") != 0 && strcmp(key, "ui_lang") != 0 && strcmp(key, "ui_refresh_ms") != 0) {
+        strcmp(key, "ble_scan_sec") != 0 && strcmp(key, "ui_lang") != 0 && strcmp(key, "ui_refresh_ms") != 0 &&
+        strcmp(key, "deauth_burst") != 0 && strcmp(key, "deauth_interval_ms") != 0 &&
+        strcmp(key, "deauth_reason") != 0 && strcmp(key, "beacon_interval_ms") != 0 &&
+        strcmp(key, "ble_spam_ms") != 0 && strcmp(key, "led_bright") != 0) {
         printf("refused: unknown key %s\n", key);
         return -1;
     }
@@ -280,6 +310,24 @@ static int cmd_set(int argc, char **argv)
     } else if (strcmp(key, "ui_refresh_ms") == 0) {
         if (!s_parse_long(val, 500, 5000, &n)) { printf("refused: invalid ui_refresh_ms (500-5000)\n"); return -1; }
         c.ui_refresh_ms = (uint16_t)n;
+    } else if (strcmp(key, "deauth_burst") == 0) {
+        if (!s_parse_long(val, 1, 32, &n)) { printf("refused: invalid deauth_burst (1-32)\n"); return -1; }
+        c.deauth_burst = (uint8_t)n;
+    } else if (strcmp(key, "deauth_interval_ms") == 0) {
+        if (!s_parse_long(val, 10, 2000, &n)) { printf("refused: invalid deauth_interval_ms (10-2000)\n"); return -1; }
+        c.deauth_interval_ms = (uint16_t)n;
+    } else if (strcmp(key, "deauth_reason") == 0) {
+        if (!s_parse_long(val, 1, 127, &n)) { printf("refused: invalid deauth_reason (1-127)\n"); return -1; }
+        c.deauth_reason = (uint8_t)n;
+    } else if (strcmp(key, "beacon_interval_ms") == 0) {
+        if (!s_parse_long(val, 10, 1000, &n)) { printf("refused: invalid beacon_interval_ms (10-1000)\n"); return -1; }
+        c.beacon_interval_ms = (uint16_t)n;
+    } else if (strcmp(key, "ble_spam_ms") == 0) {
+        if (!s_parse_long(val, 10, 1000, &n)) { printf("refused: invalid ble_spam_ms (10-1000)\n"); return -1; }
+        c.ble_spam_ms = (uint16_t)n;
+    } else if (strcmp(key, "led_bright") == 0) {
+        if (!s_parse_long(val, 0, 100, &n)) { printf("refused: invalid led_bright (0-100)\n"); return -1; }
+        c.led_bright = (uint8_t)n;
     } else {
         printf("refused: unknown key %s\n", key);
         return -1;
@@ -294,8 +342,61 @@ static int cmd_set(int argc, char **argv)
         printf("err: save failed: %s\n", esp_err_to_name(e));
         return -1;
     }
+    if (strcmp(key, "led_bright") == 0) {
+        chimera_led_set_brightness(c.led_bright); /* 立即生效 */
+    }
     printf("set %s: ok\n", key);
     return 0;
+}
+
+static int cmd_led(int argc, char **argv)
+{
+    if (argc < 2) {
+        chimera_led_mode_t mode = chimera_led_get_mode();
+        uint8_t r = 0, g = 0, b = 0;
+        chimera_led_get_rgb(&r, &g, &b);
+        const char *owner = chimera_radio_owner();
+        const char *ms = mode == CHIMERA_LED_AUTO ? "auto" : (mode == CHIMERA_LED_OFF ? "off" : "static");
+        printf("led: mode=%s rgb=%u,%u,%u bright=%u%% owner=%s type=%s gpio=%d\n", ms, (unsigned)r,
+               (unsigned)g, (unsigned)b, (unsigned)chimera_led_get_brightness(), owner ? owner : "-",
+               chimera_led_type(), CONFIG_CHIMERA_LED_GPIO);
+        return 0;
+    }
+    if (strcmp(argv[1], "auto") == 0) {
+        chimera_led_set_mode(CHIMERA_LED_AUTO);
+        printf("led: auto\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "off") == 0) {
+        chimera_led_set_mode(CHIMERA_LED_OFF);
+        printf("led: off\n");
+        return 0;
+    }
+    if (strcmp(argv[1], "on") == 0) {
+        chimera_led_set_rgb(255, 255, 255);
+        printf("led: static 255,255,255\n");
+        return 0;
+    }
+    if (argc == 4) {
+        char *end = NULL;
+        long v[3];
+        bool bad = false;
+        for (int i = 0; i < 3; i++) {
+            v[i] = strtol(argv[i + 1], &end, 10);
+            if (end == argv[i + 1] || *end != '\0' || v[i] < 0 || v[i] > 255) {
+                bad = true;
+            }
+        }
+        if (bad) {
+            printf("led: r/g/b 必须是 0-255 整数\n");
+            return -1;
+        }
+        chimera_led_set_rgb((uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2]);
+        printf("led: static %ld,%ld,%ld\n", v[0], v[1], v[2]);
+        return 0;
+    }
+    printf("usage: led [auto|off|on|r g b]\n");
+    return -1;
 }
 
 static int cmd_reset(int argc, char **argv)
@@ -375,6 +476,9 @@ esp_err_t chimera_cmd_execute(const char *line)
     }
     if (strcmp(argv[0], "set") == 0) {
         return cmd_set(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "led") == 0) {
+        return cmd_led(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
     }
     if (strcmp(argv[0], "reset") == 0) {
         return cmd_reset(argc, argv) == 0 ? ESP_OK : ESP_FAIL;

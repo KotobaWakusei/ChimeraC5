@@ -30,7 +30,11 @@
       'ble.public': '公共', 'ble.random': '随机', 'ble.noname': '(无名称)',
       'ble.search': '搜索名称 / MAC…',
       'ble.note': '被动扫描（只听广播，不发起连接）；时长在「设置」里调整，默认 8 秒。BLE 与 Wi-Fi 共用射频，请不要同时运行。',
-      'set.group.ap': '热点（SoftAP）', 'set.group.scan': 'Wi-Fi 扫描', 'set.group.ble': 'BLE 扫描', 'set.group.ui': '界面与语言',
+      'set.group.ap': '热点（SoftAP）', 'set.group.scan': 'Wi-Fi 扫描', 'set.group.ble': 'BLE 扫描',
+      'set.group.atk': '主动测试参数（仅授权网络，保存后下次启动工具生效）', 'set.group.ui': '界面与语言',
+      'set.deauth_burst': 'Deauth 每轮帧数（1–32）', 'set.deauth_interval': 'Deauth 每轮间隔（ms，10–2000）',
+      'set.deauth_reason': 'Deauth reason code（1–127，默认 7）', 'set.beacon_interval': 'Beacon 泛洪默认间隔（ms，10–1000）',
+      'set.ble_spam_ms': 'BLE 刷屏广播间隔（ms，10–1000）', 'set.led_bright': '板载 LED 亮度（0–100%，保存后立即生效）',
       'set.ap_ssid': 'AP 名称（留空 = 自动 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自动（ChimeraC5-XXXX）',
       'set.ap_pass': 'AP 密码（8–63 个 ASCII 可见字符）', 'set.ap_auth': 'AP 加密方式',
       'auth.open': '开放网络（无密码）', 'auth.wpa2': '仅 WPA2-PSK',
@@ -45,7 +49,7 @@
       'set.reboot.confirm': '确定重启设备？当前连接会断开，约几秒后恢复。',
       'set.reboot.sent': '设备正在重启…请稍候重新连接热点',
       'set.reset.confirm': '恢复为默认设置并立即保存？',
-      'set.saving': '保存中…', 'set.saved': '已保存（AP 与扫描设置重启后生效，界面设置已生效）',
+      'set.saving': '保存中…', 'set.saved': '已保存（热点设置在射频空闲时立即生效；界面与 LED 设置已生效）',
       'set.fail': '保存失败：', 'set.read_fail': '读取设置失败', 'set.conn_fail': '保存失败：连接错误',
       'set.note': '设置存入 NVS（掉电不丢）。AP 名称 / 密码 / 加密方式（含 WPA3）/ 信道 / 最大连接数 / 隐藏、扫描模式与驻留时间、BLE 时长在重启后生效；语言与刷新间隔保存后立即生效。',
       'about.name': '名称', 'about.version': '版本', 'about.chip': '芯片', 'about.idf': 'ESP-IDF',
@@ -60,12 +64,17 @@
       'atk.target': '目标（来自 Wi-Fi 扫描结果）', 'atk.target.none': '（暂无目标，请先到“扫描”页扫描 Wi-Fi）',
       'atk.client': 'Client MAC（留空 = 广播）', 'atk.secs': '秒（0=持续）',
       'atk.start': '启动', 'atk.stop': '停止',
+      'atk.sec.wifi': 'Wi-Fi 主动攻击（仅授权网络）', 'atk.sec.mon': 'Wi-Fi 监听与检测（被动，不发送帧）', 'atk.sec.ble': '蓝牙（BLE）攻击（仅授权设备）',
       'atk.deauth': 'Deauth 去认证', 'atk.beacon': 'Beacon 泛洪',
+      'atk.probeflood': 'Probe 泛洪', 'atk.probeflood.hint': '信道 / 模式 / 间隔 ms / 秒（每帧随机源 MAC）',
+      'atk.authflood': 'Auth 泛洪', 'atk.authflood.desc': '向目标 AP 连发 Open System 认证帧（随机客户端 MAC）',
       'atk.beacon.m0': '随机 SSID', 'atk.beacon.m1': '预设 SSID 列表', 'atk.beacon.hint': '信道 / 模式 / 间隔 ms / 秒',
       'atk.portal': 'Evil Portal 钓鱼门户', 'atk.portal.desc': '开放热点 Free_WiFi + DNS 劫持 + 登录页', 'atk.portal.none': '暂无捕获',
       'atk.eapol': 'EAPOL 握手抓包', 'atk.eapol.desc': '被动监听目标 AP 的 WPA 四次握手（不发送任何帧）',
       'atk.detect': 'Deauth 检测', 'atk.ch.hint': '信道（0=当前 AP）', 'atk.detect.empty': '暂无 Deauth/Disassoc 帧',
       'atk.monitor': '全帧监听', 'atk.blespam': 'BLE 广播刷屏', 'atk.ble.m0': '混合轮换（Apple/Android/Samsung/Windows）',
+      'atk.ble.m5': 'AirTag / FindMy 风格', 'atk.ble.m6': '随机设备名广播',
+      'atk.ibeacon': 'iBeacon 泛洪（随机 UUID）', 'atk.eddystone': 'Eddystone-URL 泛洪', 'atk.connectflood': 'BLE 连接风暴（可连接广播）', 'atk.drop': '蓝牙连接打断（自动连接并断开）', 'atk.adv': '高级选项（默认已填好，一般不用改）',
       'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。',
       'atk.need_auth': '请先勾选授权确认', 'atk.need_target': '请先选择一个目标', 'atk.fail': '失败：',
       'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.offline': '连接断开',
@@ -98,7 +107,11 @@
       'ble.public': 'Public', 'ble.random': 'Random', 'ble.noname': '(no name)',
       'ble.search': 'Search name / MAC…',
       'ble.note': 'Passive scan (listens to advertisements only, never connects); duration is set in Settings (default 8 s). BLE and Wi-Fi share the radio — do not run them at the same time.',
-      'set.group.ap': 'Hotspot (SoftAP)', 'set.group.scan': 'Wi-Fi scan', 'set.group.ble': 'BLE scan', 'set.group.ui': 'Interface & language',
+      'set.group.ap': 'Hotspot (SoftAP)', 'set.group.scan': 'Wi-Fi scan', 'set.group.ble': 'BLE scan',
+      'set.group.atk': 'Active test parameters (authorized networks only; applied on next tool start)', 'set.group.ui': 'Interface & language',
+      'set.deauth_burst': 'Deauth frames per round (1–32)', 'set.deauth_interval': 'Deauth round interval (ms, 10–2000)',
+      'set.deauth_reason': 'Deauth reason code (1–127, default 7)', 'set.beacon_interval': 'Beacon flood default interval (ms, 10–1000)',
+      'set.ble_spam_ms': 'BLE spam advertising interval (ms, 10–1000)', 'set.led_bright': 'Onboard LED brightness (0–100%, applies immediately)',
       'set.ap_ssid': 'AP name (empty = auto ChimeraC5-XXXX)', 'set.ap_ssid.ph': 'Auto (ChimeraC5-XXXX)',
       'set.ap_pass': 'AP password (8–63 ASCII chars)', 'set.ap_auth': 'AP security mode',
       'auth.open': 'Open network (no password)', 'auth.wpa2': 'WPA2-PSK only',
@@ -113,7 +126,7 @@
       'set.reboot.confirm': 'Reboot now? The connection will drop and recover in a few seconds.',
       'set.reboot.sent': 'Rebooting… reconnect to the hotspot shortly',
       'set.reset.confirm': 'Reset all settings to defaults and save?',
-      'set.saving': 'Saving…', 'set.saved': 'Saved (AP & scan settings apply after reboot; UI settings applied now)',
+      'set.saving': 'Saving…', 'set.saved': 'Saved (AP settings apply immediately while radio is idle; UI & LED settings applied now)',
       'set.fail': 'Save failed: ', 'set.read_fail': 'Failed to load settings', 'set.conn_fail': 'Save failed: connection error',
       'set.note': 'Stored in NVS (survives power loss). AP name / password / security (incl. WPA3) / channel / max clients / hidden, scan mode & dwell time, BLE duration apply after reboot; language & refresh interval apply immediately after saving.',
       'about.name': 'Name', 'about.version': 'Version', 'about.chip': 'Chip', 'about.idf': 'ESP-IDF',
@@ -128,12 +141,17 @@
       'atk.target': 'Target (from Wi-Fi scan)', 'atk.target.none': '(no target — scan Wi-Fi first)',
       'atk.client': 'Client MAC (empty = broadcast)', 'atk.secs': 'sec (0 = continuous)',
       'atk.start': 'Start', 'atk.stop': 'Stop',
+      'atk.sec.wifi': 'Wi-Fi active attacks (authorized networks only)', 'atk.sec.mon': 'Wi-Fi monitoring & detection (passive, sends nothing)', 'atk.sec.ble': 'Bluetooth (BLE) attacks (authorized devices only)',
       'atk.deauth': 'Deauth', 'atk.beacon': 'Beacon flood',
+      'atk.probeflood': 'Probe flood', 'atk.probeflood.hint': 'ch / mode / interval ms / sec (random source MAC per frame)',
+      'atk.authflood': 'Auth flood', 'atk.authflood.desc': 'Floods the target AP with Open System auth frames (random client MAC)',
       'atk.beacon.m0': 'Random SSID', 'atk.beacon.m1': 'Preset SSID list', 'atk.beacon.hint': 'ch / mode / interval ms / sec',
       'atk.portal': 'Evil Portal', 'atk.portal.desc': 'Open AP Free_WiFi + DNS hijack + login page', 'atk.portal.none': 'Nothing captured yet',
       'atk.eapol': 'EAPOL handshake capture', 'atk.eapol.desc': 'Passively listens for WPA 4-way handshake of the target (sends nothing)',
       'atk.detect': 'Deauth detection', 'atk.ch.hint': 'ch (0 = current AP)', 'atk.detect.empty': 'No Deauth/Disassoc frames yet',
       'atk.monitor': 'Frame monitor', 'atk.blespam': 'BLE adv spam', 'atk.ble.m0': 'Mixed rotation (Apple/Android/Samsung/Windows)',
+      'atk.ble.m5': 'AirTag / FindMy style', 'atk.ble.m6': 'Random device name spam',
+      'atk.ibeacon': 'iBeacon flood (random UUID)', 'atk.eddystone': 'Eddystone-URL flood', 'atk.connectflood': 'BLE connection flood (connectable adv)', 'atk.drop': 'BLE drop (connect & disconnect)', 'atk.adv': 'Advanced options (pre-filled, usually not needed)',
       'atk.note': 'Only one radio task (scan / attack / monitor) can run at a time; others report busy. Changing channel or starting the portal AP will briefly drop the WebUI hotspot. Wi-Fi scan results feed the Target dropdown.',
       'atk.need_auth': 'Tick the authorization box first', 'atk.need_target': 'Select a target first', 'atk.fail': 'Failed: ',
       'atk.st.idle': 'Idle', 'atk.st.run': 'Running', 'atk.st.done': 'Done', 'atk.st.sending': 'Sending', 'atk.st.offline': 'Disconnected',
@@ -166,7 +184,11 @@
       'ble.public': 'パブリック', 'ble.random': 'ランダム', 'ble.noname': '(名称なし)',
       'ble.search': '名前 / MAC を検索…',
       'ble.note': 'パッシブスキャン（アドバタイズのみ受信、接続しません）。時間は「設定」で変更（既定 8 秒）。BLE と Wi-Fi は無線を共有するため同時に実行しないでください。',
-      'set.group.ap': 'ホットスポット (SoftAP)', 'set.group.scan': 'Wi-Fi スキャン', 'set.group.ble': 'BLE スキャン', 'set.group.ui': 'UI と言語',
+      'set.group.ap': 'ホットスポット (SoftAP)', 'set.group.scan': 'Wi-Fi スキャン', 'set.group.ble': 'BLE スキャン',
+      'set.group.atk': 'アクティブテスト設定（許可ネットワーク専用・次回のツール起動時に反映）', 'set.group.ui': 'UI と言語',
+      'set.deauth_burst': 'Deauth 1 ラウンドのフレーム数（1–32）', 'set.deauth_interval': 'Deauth ラウンド間隔（ms、10–2000）',
+      'set.deauth_reason': 'Deauth reason code（1–127、既定 7）', 'set.beacon_interval': 'Beacon フラッド既定間隔（ms、10–1000）',
+      'set.ble_spam_ms': 'BLE スパム広告間隔（ms、10–1000）', 'set.led_bright': 'オンボード LED 輝度（0–100%、保存後すぐ反映）',
       'set.ap_ssid': 'AP 名（空 = 自動 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自動（ChimeraC5-XXXX）',
       'set.ap_pass': 'AP パスワード（8–63 文字の ASCII）', 'set.ap_auth': 'AP 暗号化方式',
       'auth.open': 'オープン（パスワードなし）', 'auth.wpa2': 'WPA2-PSK のみ',
@@ -181,7 +203,7 @@
       'set.reboot.confirm': '再起動しますか？接続が切れ、数秒後に復旧します。',
       'set.reboot.sent': '再起動中…しばらくしてから再接続してください',
       'set.reset.confirm': 'すべての設定を既定値に戻して保存しますか？',
-      'set.saving': '保存中…', 'set.saved': '保存しました（AP・スキャン設定は再起動後に反映、UI 設定は即時反映）',
+      'set.saving': '保存中…', 'set.saved': '保存しました（AP 設定は無線アイドル時に即時反映、UI・LED 設定は即時反映）',
       'set.fail': '保存に失敗：', 'set.read_fail': '設定の読み込みに失敗', 'set.conn_fail': '保存に失敗：接続エラー',
       'set.note': '設定は NVS に保存されます（電源断でも保持）。AP 名 / パスワード / 暗号化（WPA3 含む）/ チャネル / 最大接続数 / 非公開、スキャン方式と滞在時間、BLE 時間は再起動後に反映。言語と更新間隔は保存後すぐ反映されます。',
       'about.name': '名前', 'about.version': 'バージョン', 'about.chip': 'チップ', 'about.idf': 'ESP-IDF',
@@ -196,12 +218,17 @@
       'atk.target': 'ターゲット（Wi-Fi スキャン結果）', 'atk.target.none': '（ターゲットなし — 先に Wi-Fi スキャン）',
       'atk.client': 'Client MAC（空 = ブロードキャスト）', 'atk.secs': '秒（0 = 継続）',
       'atk.start': '開始', 'atk.stop': '停止',
+      'atk.sec.wifi': 'Wi-Fi アクティブ攻撃（許可ネットワーク専用）', 'atk.sec.mon': 'Wi-Fi 監視・検出（パッシブ・送信なし）', 'atk.sec.ble': 'Bluetooth（BLE）攻撃（許可端末専用）',
       'atk.deauth': 'Deauth 除去', 'atk.beacon': 'Beacon フラッド',
+      'atk.probeflood': 'Probe フラッド', 'atk.probeflood.hint': 'チャネル / モード / 間隔 ms / 秒（毎フレーム乱数送信元 MAC）',
+      'atk.authflood': 'Auth フラッド', 'atk.authflood.desc': '対象 AP に Open System 認証フレームを連続送信（乱数クライアント MAC）',
       'atk.beacon.m0': 'ランダム SSID', 'atk.beacon.m1': 'プリセット SSID', 'atk.beacon.hint': 'チャネル / モード / 間隔 ms / 秒',
       'atk.portal': 'Evil Portal', 'atk.portal.desc': 'オープン AP Free_WiFi + DNS ハイジャック + ログインページ', 'atk.portal.none': '取得なし',
       'atk.eapol': 'EAPOL ハンドシェイク取得', 'atk.eapol.desc': 'ターゲットの WPA 4-way ハンドシェイクを受信のみで監視',
       'atk.detect': 'Deauth 検出', 'atk.ch.hint': 'チャネル（0 = 現在の AP）', 'atk.detect.empty': 'Deauth/Disassoc フレームなし',
       'atk.monitor': '全フレーム監視', 'atk.blespam': 'BLE アドバタイズ連投', 'atk.ble.m0': '混在ローテーション（Apple/Android/Samsung/Windows）',
+      'atk.ble.m5': 'AirTag / FindMy 風', 'atk.ble.m6': 'ランダム端末名スパム',
+      'atk.ibeacon': 'iBeacon フラッド（ランダム UUID）', 'atk.eddystone': 'Eddystone-URL フラッド', 'atk.connectflood': 'BLE コネクションフラッド（接続可能広告）', 'atk.drop': 'BLE 切断攻撃（接続して即切断）', 'atk.adv': '詳細オプション（既定値で動作します）',
       'atk.note': '無線を使用するタスク（スキャン/攻撃/監視）は同時に 1 つだけ実行できます（他は busy）。チャネル変更やポータル AP 起動で WebUI のホットスポットは一時的に切断されます。',
       'atk.need_auth': '先に許可確認にチェックしてください', 'atk.need_target': '先にターゲットを選択してください', 'atk.fail': '失敗：',
       'atk.st.idle': '待機', 'atk.st.run': '実行中', 'atk.st.done': '完了', 'atk.st.sending': '送信中', 'atk.st.offline': '切断',
@@ -525,6 +552,18 @@
       (be.done ? t('atk.st.done') + ' · ' + be.sent : t('atk.st.idle')) + sfx,
       be.running ? 'on' : (be.done && be.sent === 0 && be.failed ? 'err' : ''));
 
+    const pf = d.probeflood || {};
+    syncBtns('probeflood', pf.running);
+    setSt('st-probeflood', pf.running ? (t('atk.st.sending') + ' ' + pf.sent) :
+      (pf.done ? t('atk.st.done') + ' · ' + pf.sent : t('atk.st.idle')) + sfx,
+      pf.running ? 'on' : (pf.done && pf.sent === 0 && pf.failed ? 'err' : ''));
+
+    const af = d.authflood || {};
+    syncBtns('authflood', af.running);
+    setSt('st-authflood', af.running ? (t('atk.st.sending') + ' ' + af.sent + (af.failed ? ' / ✗' + af.failed : '')) :
+      (af.done ? t('atk.st.done') + ' · ' + af.sent + ' ' + t('atk.frames') : t('atk.st.idle')) + sfx,
+      af.running ? 'on' : (af.done && af.sent === 0 && af.last_err ? 'err' : ''));
+
     const po = d.portal || {};
     syncBtns('portal', po.running);
     setSt('st-portal', (po.running ? (t('atk.st.run') + ' · DNS ' + po.dns + ' · HTTP ' + po.http) : t('atk.st.idle')) + sfx,
@@ -591,6 +630,20 @@
     syncBtns('blespam', bs.running);
     setSt('st-blespam', (bs.running ? (t('atk.st.sending') + ' ' + bs.sent + (bs.errors ? ' / ✗' + bs.errors : ''))
       : (bs.done ? t('atk.st.done') + ' · ' + bs.sent : t('atk.st.idle'))) + sfx, bs.running ? 'on' : '');
+
+    for (const k of ['ibeacon', 'eddystone', 'connectflood', 'drop']) {
+      const x = d[k] || {};
+      syncBtns(k, x.running);
+      let txt;
+      if (x.running) {
+        txt = t('atk.st.sending') + ' ' + (x.sent || 0) +
+          ((k === 'connectflood' || k === 'drop') ? ' · 🔗' + (x.events || 0) : '') +
+          (x.errors ? ' / ✗' + x.errors : '');
+      } else {
+        txt = x.done ? (t('atk.st.done') + ' · ' + (x.sent || 0) + ((k === 'connectflood' || k === 'drop') ? ' · 🔗' + (x.events || 0) : '')) : t('atk.st.idle');
+      }
+      setSt('st-' + k, txt + sfx, x.running ? 'on' : '');
+    }
   }
 
   async function pollAttack() {
@@ -625,11 +678,11 @@
     btn.addEventListener('click', async () => {
       const tool = btn.dataset.atk;
       const p = { tool };
-      if (['deauth', 'beacon', 'portal', 'blespam'].includes(tool)) {
+      if (['deauth', 'beacon', 'probeflood', 'authflood', 'portal', 'blespam', 'ibeacon', 'eddystone', 'connectflood', 'drop'].includes(tool)) {
         if (!$('atk-auth').checked) { atkMsg(t('atk.need_auth')); return; }
         p.authorized = '1';
       }
-      if (tool === 'deauth' || tool === 'eapol') {
+      if (tool === 'deauth' || tool === 'eapol' || tool === 'authflood') {
         const o = $('atk-target').selectedOptions[0];
         if (!o || !o.value) { atkMsg(t('atk.need_target')); return; }
         p.bssid = o.value;
@@ -647,12 +700,22 @@
         p.interval = $('beacon-int').value;
         p.secs = $('beacon-secs').value;
       }
+      if (tool === 'probeflood') {
+        p.ch = $('probeflood-ch').value;
+        p.mode = $('probeflood-mode').value;
+        p.interval = $('probeflood-int').value;
+        p.secs = $('probeflood-secs').value;
+      }
+      if (tool === 'authflood') p.secs = $('authflood-secs').value;
       if (tool === 'eapol') p.secs = $('eapol-secs').value;
       if (tool === 'detect') p.ch = $('detect-ch').value;
       if (tool === 'monitor') p.ch = $('monitor-ch').value;
       if (tool === 'blespam') {
         p.mode = $('blespam-mode').value;
         p.secs = $('blespam-secs').value;
+      }
+      if (tool === 'ibeacon' || tool === 'eddystone' || tool === 'connectflood' || tool === 'drop') {
+        p.secs = $(tool + '-secs').value;
       }
       atkMsg('');
       btn.disabled = true;
@@ -709,6 +772,12 @@
     form.ble_scan_sec.value = s.ble_scan_sec || 8;
     form.ui_lang.value = s.ui_lang || 'zh';
     form.ui_refresh_ms.value = s.ui_refresh_ms || 1000;
+    form.deauth_burst.value = s.deauth_burst || 4;
+    form.deauth_interval_ms.value = s.deauth_interval_ms || 20;
+    form.deauth_reason.value = s.deauth_reason || 7;
+    form.beacon_interval_ms.value = s.beacon_interval_ms || 50;
+    form.ble_spam_ms.value = s.ble_spam_ms || 100;
+    form.led_bright.value = (s.led_bright === 0 || s.led_bright) ? s.led_bright : 35;
   }
 
   async function loadSettings() {
@@ -741,6 +810,12 @@
     p.set('ble_scan_sec', form.ble_scan_sec.value);
     p.set('ui_lang', form.ui_lang.value);
     p.set('ui_refresh_ms', form.ui_refresh_ms.value);
+    p.set('deauth_burst', form.deauth_burst.value);
+    p.set('deauth_interval_ms', form.deauth_interval_ms.value);
+    p.set('deauth_reason', form.deauth_reason.value);
+    p.set('beacon_interval_ms', form.beacon_interval_ms.value);
+    p.set('ble_spam_ms', form.ble_spam_ms.value);
+    p.set('led_bright', form.led_bright.value);
     return p.toString();
   }
 
@@ -853,6 +928,21 @@
       else if (tab === 'ble') pollBle();
       else if (tab === 'attack') pollAttack();
     }
+  });
+
+  /* 极简模式：所有攻击卡片只保留「启动 / 停止」，参数收进「高级选项」折叠区（默认值已填好） */
+  document.querySelectorAll('.atk-card').forEach(card => {
+    const rows = [...card.querySelectorAll('.row')];
+    const paramRows = rows.filter(r => !r.querySelector('button'));
+    if (!paramRows.length) return;
+    const det = document.createElement('details');
+    det.className = 'adv';
+    const sum = document.createElement('summary');
+    sum.setAttribute('data-i18n', 'atk.adv');
+    sum.textContent = t('atk.adv');
+    det.appendChild(sum);
+    paramRows.forEach(r => det.appendChild(r));
+    card.appendChild(det);
   });
 
   showTab(location.hash.slice(1) || 'scan');

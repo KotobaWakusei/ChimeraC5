@@ -1,4 +1,4 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令，v0.5.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包，v0.8.0）
 
 > 适用版本：`0.2.0-webui`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
@@ -109,7 +109,10 @@ Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看
 | **EAPOL 握手抓包** | 被动监听目标 BSSID 的 WPA/WPA2 四次握手（只收不发） | 目标（下拉）、秒数（1–3600，默认 60） | 卡片右侧 M1–M4 指示灯，收到 M1+M2 时推断“握手完整”（可配合 Deauth 让客户端重连触发握手） |
 | **Deauth 检测** | 被动监听信道上的 Deauth/Disassoc 帧，按发送源 MAC 统计 | 信道（0 = 当前 AP 信道） | 列表：`来源 MAC / 信道 / RSSI / 次数 / 类型(reason)`，最多 16 条 |
 | **全帧监听** | 统计信道上的管理/控制/数据帧；同时环形缓冲最近 64 帧（每帧最多 240 字节） | 信道（0 = 当前 AP 信道） | 显示 `总帧 / 管理 / 控制 / 数据 / Beacon / Probe / Deauth / Disassoc / EAPOL`；卡片底部「下载 PCAP（Wireshark）」链接 → `GET /api/pcap`（链路类型 105 IEEE 802.11，停止监听后仍可下载，下次启动监听时清空） |
-| **BLE 广播刷屏** | 轮换 Apple 邻近配对 / Android Fast Pair / Samsung Easy Setup / Windows Swift Pair / 随机厂商广播 | 模式（0 混合 / 1 Apple / 2 Android / 3 Samsung / 4 Windows）、秒数 | 约每 100ms 换一条广播，显示已发送/错误数；需 NimBLE Broadcaster 角色（已默认开启） |
+| **BLE 广播刷屏** | 轮换 Apple 邻近配对 / Android Fast Pair / Samsung Easy Setup / Windows Swift Pair / 随机厂商广播 | 模式（0 混合 / 1 Apple / 2 Android / 3 Samsung / 4 Windows / 5 AirTag·FindMy / 6 随机设备名）、秒数 | 约每 100ms 换一条广播（间隔取设置 `ble_spam_ms`），显示已发送/错误数；需 NimBLE Broadcaster 角色（已默认开启） |
+| **iBeacon 泛洪**（v0.8.0） | 广播随机 UUID/major/minor 的 iBeacon 信标 | 秒数 | company 0x004C，type 0x02，每次随机 UUID + major + minor；占锁 `ble.ibeacon` |
+| **Eddystone-URL 泛洪**（v0.8.0） | 广播随机短链接的 Eddystone-URL 信标 | 秒数 | UUID 0xFEAA，随机 scheme（http/https）+ 随机域名；占锁 `ble.eddystone` |
+| **BLE 连接风暴**（v0.8.0） | 可连接广播（模拟 AirPods / 手环 / 键盘等常见设备名），被连接后立即断开 | 秒数 | 状态额外显示 🔗 被连接次数 `events`；需 NimBLE Peripheral 角色（已默认开启）；占锁 `ble.connectflood` |
 
 **注意事项**
 
@@ -247,7 +250,11 @@ stop ble.scan
 run wifi.deauth <bssid> <ch> <2.4g|5g> [secs] [client=<mac>] --authorized
 run wifi.beacon [ch] [secs] [interval_ms] [mode 0|1] --authorized
 run evilportal --authorized          # 开放热点 Free_WiFi + 钓鱼页，stop evilportal 停止
-run ble.spam [mode 0-4] [secs] --authorized
+run ble.spam [mode 0-6] [secs] --authorized
+run ble.ibeacon [secs] --authorized
+run ble.eddystone [secs] --authorized
+run ble.connectflood [secs] --authorized
+run ble.drop [secs] --authorized
 # —— 被动监听 / 检测（不开销射频发射，不需要 --authorized）——
 run wifi.eapol <bssid> <ch> <2.4g|5g> [secs]
 run detect.deauth [ch]
@@ -255,7 +262,7 @@ run wifi.monitor [ch]
 status <tool> / stop <tool>       # 适用于以上所有工具
 ```
 
-- 主动测试类工具（`wifi.deauth` / `wifi.beacon` / `evilportal` / `ble.spam`）必须加 `--authorized` 才会执行，否则打印拒绝提示；`wifi.scan` / `ble.scan` / `wifi.eapol` / `detect.deauth` / `wifi.monitor` 为被动接收，不需要。所有占用射频的任务共用 `chimera_radio` 锁，冲突时返回 `busy`。
+- 主动测试类工具（`wifi.deauth` / `wifi.beacon` / `evilportal` / `ble.spam` / `ble.ibeacon` / `ble.eddystone` / `ble.connectflood` / `wifi.probeflood` / `wifi.authflood`）必须加 `--authorized` 才会执行，否则打印拒绝提示；`wifi.scan` / `ble.scan` / `wifi.eapol` / `detect.deauth` / `wifi.monitor` 为被动接收，不需要。所有占用射频的任务共用 `chimera_radio` 锁，冲突时返回 `busy`。
 - 输出事件（JSON 行）：
 
 ```
@@ -271,7 +278,52 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 
 - 扫描出错时输出 `EVT:wifi.scan.error:{"band":"...","err":"..."}`。
 - 命令行在 `stdin` 上按行读取，一行最多 192 字节、最多 8 个 token。
+- **板载 LED（v0.6.0 新增，GPIO27）**：`led` 命令查看状态（`led: mode=auto rgb=0,0,0 owner=... type=ws2812 gpio=27`）；`led auto` 自动状态灯（默认，上电即启用）、`led off` 熄灭、`led on` 白色常亮、`led <r> <g> <b>` 固定颜色（0–255）。手动模式重启后恢复 `auto`。
+  - 自动灯效（按当前射频占用者 `chimera_radio_owner()`）：空闲 = 蓝色呼吸（3s 周期）/ 单色灯每 2s 短心跳；`wifi.scan` = 蓝色 2Hz 闪；`ble.scan` = 绿色 2Hz 闪；`monitor`（全帧监听 / eapol / detect.deauth）= 青色呼吸 / 1Hz；主动测试（`wifi.deauth` / `wifi.beacon` / `evilportal` / `ble.spam`）= 红色 4Hz 急闪 / 5Hz。
+  - 开发板适配：默认按 **ESP32-C5-DevKitC-1** 的 WS2812 RGB 灯（RMT 驱动）；若用 **Seeed XIAO ESP32-C5**（GPIO27 单色黄灯，**低电平点亮**），把 `sdkconfig.defaults` 里的 `CONFIG_CHIMERA_LED_WS2812=y` 换成 `CONFIG_CHIMERA_LED_GPIO_SINGLE=y` 重新编译即可（或 `idf.py menuconfig → ChimeraC5 LED`）。亮度用 `CONFIG_CHIMERA_LED_BRIGHTNESS`（默认 35，0–100）。
 - `set` 合法键（与 WebUI `/api/settings` JSON 字段同名）：`ap_ssid`（≤31 ASCII，`-`=清空自动 SSID）、`ap_pass`（8–63 ASCII）、`ap_auth`（open|wpa2|wpa2_wpa3|wpa3）、`ap_channel`（1–13）、`ap_max_conn`（1–4）、`ap_hidden`（0/1）、`scan_active`（0/1）、`scan_show_hidden`（0/1）、`scan_min_ms`（20–500）、`scan_max_ms`（40–1000 且 ≥ min）、`ble_scan_sec`（2–60）、`ui_lang`（zh|en|ja）、`ui_refresh_ms`（500–5000）。非法值回 `refused: ...`。
+
+### 4.4 v0.7.0 新增：分类与扩展攻击工具
+
+- `tools` 输出按类别分组：`[Wi-Fi]` / `[BLE]` / `[DETECT]` ...，主动工具行尾标注 `ACTIVE`。
+- `wifi.probeflood`（主动，需 `--authorized`）：Probe Request 泛洪，每帧随机源 MAC + 随机/预设 SSID。
+  `run wifi.probeflood [ch 1-13] [secs] [interval_ms 1-1000] [mode 0|1] --authorized`（默认 6 30 10 0）；WebUI 攻击页同卡片。
+- `wifi.authflood`（主动，需 `--authorized`）：向目标 AP 连发 Open System Authentication 帧（随机客户端 MAC）。
+  `run wifi.authflood <bssid> <ch> <2.4g|5g> [secs] --authorized`；每轮帧数与间隔沿用 `deauth_burst` / `deauth_interval_ms`。
+- 新增 NVS 设置（WebUI 设置页 / `get` / `set` 同步更新，共 19 项）：
+  | 键 | 范围 | 默认 | 作用 |
+  |---|---|---|---|
+  | `deauth_burst` | 1–32 | 4 | Deauth / Auth 泛洪每轮帧数 |
+  | `deauth_interval_ms` | 10–2000 | 20 | 每轮间隔 ms |
+  | `deauth_reason` | 1–127 | 7 | Deauth reason code |
+  | `beacon_interval_ms` | 10–1000 | 50 | CLI `run wifi.beacon <ch>` 未给间隔时的默认值 |
+  | `ble_spam_ms` | 10–1000 | 100 | BLE 刷屏广播轮换间隔 |
+  | `led_bright` | 0–100 | 35 | 板载 LED 亮度，保存后**立即生效** |
+- **热点切换优化（v0.7.0）**：
+  - `wifi.scan` 结束后改为调用 `radio_core_restore_default_ap()`，扫描不再把 SoftAP 留在信道 1，而是恢复到设置里的 `ap_channel`。
+  - `radio_core_restore_default_ap()` 增加快速路径：AP 配置未被改动时只切 band/信道（不重设 AP 配置，客户端重连更快）；被 Evil Portal 改过配置时仍走完整重配。
+  - WebUI 保存热点设置（SSID/密码/加密/信道/连接数/隐藏）时，若当前没有射频任务占用，**立即生效**（`/api/settings` 返回 `ap_applied:true`），无需重启；有任务占用时保存并在之后/重启生效。
+- 性能默认项（`sdkconfig.defaults`）：`CONFIG_COMPILER_OPTIMIZATION_PERF=y`（-O2）、`CONFIG_FREERTOS_HZ=1000`、`CONFIG_ESP_WIFI_TX_BA_WIN=16`、`CONFIG_ESP_WIFI_RX_BA_WIN=16`、`CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=12`（RX BA 窗口 16 ≤ min(2×12, 动态 RX 32)，符合 ESP-IDF Wi-Fi 文档约束）。
+
+### 4.4.1 v0.8.0 新增：BLE 扩展攻击包（仅授权环境）
+
+> 仅限自有设备 / 明确授权的测试环境；BLE 广播弹窗类攻击在 iOS ≥ 17.2、较新 Android 上已被系统限速或修补，效果因设备型号和系统版本而异。
+
+- `ble.spam` 新增模式：**5 = AirTag / FindMy 风格**（company 0x004C，type 0x12，随机 28 字节负载）、**6 = 随机设备名广播**（AirPods Pro / JBL Flip 6 / Mi Band 8 等 12 个预设名 + 随机 2 位十六进制后缀）；模式 0–6 在 WebUI 下拉与桌面软件均可选。
+- 新增 3 个独立主动工具（全部带 `--authorized`，WebUI/桌面需勾选授权）：
+  | 工具 | 作用 | CLI | WebUI 状态字段 | 桌面 |
+  |---|---|---|---|---|
+  | `ble.ibeacon` | iBeacon 泛洪：随机 UUID/major/minor，company 0x004C、type 0x02、tx -59dBm | `run ble.ibeacon [secs] --authorized` | `ibeacon` | iBeacon 泛洪卡片 |
+  | `ble.eddystone` | Eddystone-URL 泛洪：UUID 0xFEAA，随机 scheme + 随机 5–10 位短域名 | `run ble.eddystone [secs] --authorized` | `eddystone` | Eddystone-URL 泛洪卡片 |
+  | `ble.connectflood` | 可连接广播风暴：可连接广播 + 常见设备名轮换，连上即 `ble_gap_terminate` 断开 | `run ble.connectflood [secs] --authorized
+run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数） | BLE 连接风暴卡片 |
+| `ble.drop` | 蓝牙连接打断：被动扫描发现可连接设备（最多 8 个）→ 主动连接 → 约 150ms 后 `ble_gap_terminate` 断开 → 下一个目标循环 | `run ble.drop [secs] --authorized` | `drop`（`sent` 成功连接断开次数、`events` 同、`errors` 连接失败次数） | 蓝牙连接打断卡片 |
+- `ble.drop` 说明：BLE 链路层没有类似 Wi-Fi Deauth 的"第三方断开"帧，ESP32 也无法注入 LL_TERMINATE_IND；本工具的做法是作为 Central 主动连接附近的**可连接**设备并立刻断开，对只支持单连接的耳机/手环会让它原连接掉线并频繁重连（对多连接设备多为抖动）。连接会切到 BLE 射频，WebUI 热点可能短暂受影响。
+- **极简界面（v0.8.0）**：WebUI 攻击页所有卡片的参数行自动折叠进「高级选项」，默认值已填好，只需勾选授权后点「启动」即可；桌面软件各卡片同样默认填好秒数，点启动即用。
+- 广播间隔沿用设置项 `ble_spam_ms`（默认 100ms）；三个工具共用组件 `components/mod_ble_extra/`，通过 `chimera_radio` 锁与其他射频任务互斥。
+- `sdkconfig.defaults` 增加 `CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y`（连接风暴需要 Peripheral 角色；IDF 默认已开启，显式固定）。
+- 桌面软件 1.4.0：`TOOL_LABEL` / 攻击页新增 3 张卡片（row 5–6），BLE 刷屏模式下拉扩展到 0–6。
+
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
@@ -293,7 +345,7 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 
 **界面**
 1. 顶栏：串口下拉（刷新 / 自动检测 → 逐个串口发 `info` 探测）/ 连接·断开 / 已连接状态 / 设备名+版本
-2. **概览**：名称、固件版本、芯片、核心数、空闲堆、历史最低堆、运行时间（每 5 秒自动 `info`）；快捷按钮 `info` / `tools` / `help` / 开始扫描
+2. **概览**：名称、固件版本、芯片、核心数、空闲堆、历史最低堆、运行时间（每 5 秒自动 `info`）；快捷按钮 `info` / `tools` / `help` / 板载 LED（自动·灭·红·绿·蓝）/ 开始扫描
 2.5 **设置（v0.5.0 / APP 1.1.0 新增）**：连接后自动 `get` 填充 13 项设置（热点 AP 6 项 + 扫描 5 项 + BLE 时长 + 界面语言/刷新）；「应用设置」逐条发 `set`（约 120ms 间隔），「恢复默认」发 `reset` 后自动重读，「重启设备」发 `reboot`（带确认框）；数值范围本地预校验
 3. **Wi-Fi 扫描**：结果表格（SSID/BSSID/信道/频段/信号/加密，含 WPA3·OWE 标记）、统计（2.4G/5G/合计/最强）、筛选框；点选一行自动填入攻击目标
 4. **BLE 扫描**：名称/MAC/类型/信号

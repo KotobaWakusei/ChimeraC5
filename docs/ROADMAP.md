@@ -25,6 +25,9 @@
 - [x] 最小 WebUI（参考 Deauther Web Interface 布局：扫描 / 蓝牙 / 设置 / 关于；`esp_http_server` + SoftAP）
 - [x] 全能 WebUI（v0.2.0，2026-12-29）：顶部 CPU/内存/运行时间状态栏（`sysmon`）、搜索/筛选/排序与停止扫描、13 项 NVS 详细设置、zh/en/ja 多语言默认中文、`/api/sysinfo` `/api/scan/stop` `/api/ble/stop` `/api/settings/reset` `/api/reboot`
 - [x] 串口设置 CLI + 桌面设置页 + 全帧监听 PCAP 抓包下载（v0.5.0）：`get/set/reset/reboot` 命令，`/api/pcap`（64 帧环形缓冲，Wireshark 可开），桌面软件 1.1.0 设置标签
+- [x] 板载 LED 状态灯（v0.6.0）：GPIO27，DevKitC-1 WS2812（RMT）/ XIAO 单色灯（Kconfig 切换），按射频占用者自动变换灯效，CLI `led auto|off|on|r g b`，桌面软件 1.2.0 快捷按钮
+- [x] v0.7.0 扩展攻击包：`wifi.probeflood`、`wifi.authflood`；攻击页三类分组（Wi-Fi 主动 / Wi-Fi 监听检测 / BLE）；新增设置 deauth_burst / deauth_interval_ms / deauth_reason / beacon_interval_ms / ble_spam_ms / led_bright；AP 快速恢复路径与 WebUI 实时生效；-O2 + 1000Hz + AMPDU BA 16
+- [x] v0.8.0 BLE 扩展攻击包：`ble.spam` mode 5（AirTag/FindMy 风格）/ mode 6（随机设备名广播）；新增 `ble.ibeacon`（iBeacon 泛洪）、`ble.eddystone`（Eddystone-URL 泛洪）、`ble.connectflood`（可连接广播风暴，连接即断开）、`ble.drop`（自动连接可连接设备后立即断开，循环）；WebUI 攻击卡片参数折叠为「高级选项」一键启动；桌面软件新增 4 张卡片 + 状态字段；`CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y`；桌面 1.4.0
 - [x] 桌面串口控制软件（v0.4.0）：`tools/desktop/chimera_ctl.py` 单文件 Tkinter GUI（Win/Linux/macOS），串口 CLI `info` / `EVT:monitor.stat`，WebUI `/download` 下发，`build_windows.bat` / `build_linux.sh` / Actions 构建（C5 无 USB OTG，做不了 USB MSC 只读 U 盘）
 - [x] 设置持久化（NVS：AP 名称/密码/加密/信道/最大连接数/隐藏、扫描主动被动/驻留/隐藏 SSID、BLE 时长、界面语言、刷新间隔）
 - [ ] 简易终端 TUI（对应 M5SHARK 的终端风格）

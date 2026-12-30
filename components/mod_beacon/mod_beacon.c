@@ -13,6 +13,7 @@
 #include "freertos/task.h"
 
 #include "chimera_radio.h"
+#include "chimera_settings.h"
 #include "radio_core.h"
 
 #define BEACON_TASK_STACK 3072
@@ -199,8 +200,10 @@ static esp_err_t beacon_run(int argc, char **argv)
             printf("usage: run wifi.beacon [ch 1-13] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
             return ESP_ERR_INVALID_ARG;
         }
+        chimera_settings_t sc;
+        chimera_settings_load(&sc);
         long secs = 30;
-        long itv = 50;
+        long itv = (sc.beacon_interval_ms >= 10 && sc.beacon_interval_ms <= 1000) ? sc.beacon_interval_ms : 50;
         int consumed = 1;
         if (argc >= 2 && argv[1][0] >= '0' && argv[1][0] <= '9') {
             secs = strtol(argv[1], NULL, 10);

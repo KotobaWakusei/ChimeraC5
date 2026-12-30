@@ -60,8 +60,13 @@ esp_err_t radio_core_set_channel(uint8_t channel);
 void radio_core_tune_max_perf(void);
 int radio_core_get_tx_power_dbm(void);
 
-/* 按 NVS 当前设置恢复默认 SoftAP（SSID/密码/加密/信道/隐藏，并切回 2.4G） */
+/*
+ * 按 NVS 当前设置恢复默认 SoftAP（SSID/密码/加密/信道/隐藏，并切回 2.4G）。
+ * v0.7.0：若 AP 配置未被其他工具改动且只是 band/信道被切走，走快速路径
+ * （只切 band/信道，不重设 AP 配置，客户端重连更快）。
+ */
 esp_err_t radio_core_restore_default_ap(void);
+uint8_t radio_core_get_ap_channel(void);
 
 radio_band_t radio_core_get_band(void);
 uint8_t radio_core_get_channel(void);

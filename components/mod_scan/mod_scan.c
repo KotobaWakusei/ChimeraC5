@@ -212,8 +212,8 @@ static void scan_task(void *arg)
         scan_band(RADIO_BAND_5G, &sc);
     }
 
-    /* 扫描会切到 5G-only；结束后必须切回 2.4G，否则 SoftAP（WebUI）会掉线/无法工作 */
-    (void)radio_core_set_band(RADIO_BAND_2G);
+    /* 扫描会切到 5G-only 并改动信道；结束后恢复默认 SoftAP（切回 2.4G + AP 设置信道） */
+    (void)radio_core_restore_default_ap();
 
     s_done = true;
     printf("EVT:task.state:{\"tool\":\"wifi.scan\",\"state\":\"%s\"}\n",

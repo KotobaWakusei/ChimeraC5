@@ -269,3 +269,13 @@ table.kv td { white-space: normal; word-break: break-all; font-family: var(--mon
 .dlist td { padding: 2px 4px; border-bottom: 1px dashed var(--line); white-space: nowrap; }
 .mstats { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .mstats span b { color: var(--txt); }
+
+/* v0.7.0：攻击/监听页分类标题 */
+.atk-sec { grid-column: 1 / -1; margin: 4px 0 -2px; padding: 4px 2px 2px; font-size: 13px;
+  font-weight: 700; letter-spacing: .02em; opacity: .85; border-bottom: 1px dashed currentColor; }
+
+/* 极简攻击卡片：参数折叠到「高级选项」 */
+.atk-card details.adv { margin-top: 4px; }
+.atk-card details.adv > summary { cursor: pointer; color: var(--dim, #8b949e); font-size: 12px; user-select: none; padding: 2px 0; }
+.atk-card details.adv[open] > summary { margin-bottom: 6px; }
+.atk-card details.adv .row { margin-top: 4px; }

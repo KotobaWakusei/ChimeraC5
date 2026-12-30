@@ -7,7 +7,8 @@ ChimeraC5 Control —— 桌面串口控制工具（Windows / Linux / macOS）
   - 设备概览（名称 / 版本 / 芯片 / 空闲堆 / 运行时间，每 5s 刷新）
   - Wi-Fi 2.4G/5G 扫描结果表格、BLE 扫描结果表格
   - 攻击 / 监听面板：Deauth、Beacon 泛洪、Evil Portal、EAPOL 抓包、
-    Deauth 检测、全帧监听、BLE 广播刷屏
+    Deauth 检测、全帧监听、BLE 广播刷屏（模式 0–6：含 AirTag/FindMy、随机设备名）、
+    iBeacon 泛洪、Eddystone-URL 泛洪、BLE 连接风暴、蓝牙连接打断、Probe 泛洪、Auth 泛洪
   - 设置：串口 get/set/reset/reboot 读写 NVS 设置（热点 / 扫描 / BLE / 界面），与 WebUI 设置页同字段
   - 终端日志 + 任意 CLI 命令（help / tools / info / get / set / reset / reboot / run / stop / status）
   - 只依赖 Python 标准库（tkinter + 自带串口层），不需要 pyserial

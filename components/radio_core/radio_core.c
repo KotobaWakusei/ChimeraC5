@@ -18,6 +18,8 @@ static radio_band_t s_band = RADIO_BAND_2G;
 static uint8_t s_channel = 1;
 static esp_netif_t *s_ap_netif = NULL;
 static int8_t s_tx_power_raw = 84;
+static uint8_t s_ap_channel = 6;      /* SoftAP 当前应工作的信道（设置里的 ap_channel） */
+static bool s_ap_configured = false;  /* 是否已经通过 radio_core_start_ap 配置过 AP */
 
 bool radio_core_channel_valid(radio_band_t band, uint8_t channel)
 {
@@ -206,6 +208,8 @@ esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t ch
     }
 
     s_channel = channel;
+    s_ap_channel = channel;
+    s_ap_configured = true;
     return ESP_OK;
 }
 
@@ -297,6 +301,59 @@ esp_err_t radio_core_restore_default_ap(void)
     const char *ssid = (cfg.ap_ssid[0] != '\0') ? cfg.ap_ssid : auto_ssid;
     radio_ap_auth_t auth = RADIO_AP_AUTH_WPA2_WPA3_PSK;
     (void)radio_core_ap_auth_from_name(cfg.ap_auth, &auth);
-    return radio_core_start_ap(ssid, cfg.ap_pass, cfg.ap_channel, auth,
-                               cfg.ap_max_conn, cfg.ap_hidden != 0);
+
+    /*
+     * 快速恢复路径（v0.7.0）：AP 配置没有被其他工具改动（例如只是扫描/攻击切了
+     * band 或信道），就不必重设 AP 配置（重设会让已连接客户端全部重新握手）。
+     * 直接把 band 切回 2.4G 并把信道切回 AP 设置里的信道即可。
+     */
+    if (s_ap_configured) {
+        wifi_config_t cur;
+        memset(&cur, 0, sizeof(cur));
+        if (esp_wifi_get_config(WIFI_IF_AP, &cur) == ESP_OK) {
+            size_t ssid_len = strlen(ssid);
+            wifi_auth_mode_t want_auth = WIFI_AUTH_OPEN;
+            size_t pass_len = strlen(cfg.ap_pass);
+            bool pass_ok = (pass_len >= 8 && pass_len <= 63);
+            if (auth == RADIO_AP_AUTH_WPA2_PSK) {
+                want_auth = pass_ok ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+            } else if (auth == RADIO_AP_AUTH_WPA2_WPA3_PSK) {
+                want_auth = pass_ok ? WIFI_AUTH_WPA2_WPA3_PSK : WIFI_AUTH_OPEN;
+            } else if (auth == RADIO_AP_AUTH_WPA3_PSK) {
+                want_auth = pass_ok ? WIFI_AUTH_WPA3_PSK : WIFI_AUTH_OPEN;
+            }
+            bool same = (cur.ap.ssid_len == ssid_len) &&
+                        (memcmp(cur.ap.ssid, ssid, ssid_len) == 0) &&
+                        (strncmp((const char *)cur.ap.password, cfg.ap_pass, sizeof(cur.ap.password)) == 0) &&
+                        (cur.ap.authmode == want_auth) &&
+                        (cur.ap.channel == cfg.ap_channel) &&
+                        (cur.ap.max_connection == cfg.ap_max_conn) &&
+                        (cur.ap.ssid_hidden == (cfg.ap_hidden ? 1 : 0));
+            if (same) {
+                esp_err_t err = ESP_OK;
+                if (s_band != RADIO_BAND_2G) {
+                    err = radio_core_set_band(RADIO_BAND_2G);
+                }
+                if (err == ESP_OK && s_channel != cfg.ap_channel) {
+                    err = radio_core_set_channel(cfg.ap_channel);
+                }
+                if (err == ESP_OK) {
+                    return ESP_OK;
+                }
+            }
+        }
+    }
+
+    /* 慢速路径：AP 配置被改动过（如 Evil Portal 换成了开放热点）或首次启动 */
+    esp_err_t err = radio_core_start_ap(ssid, cfg.ap_pass, cfg.ap_channel, auth,
+                                        cfg.ap_max_conn, cfg.ap_hidden != 0);
+    if (err == ESP_OK) {
+        s_ap_channel = cfg.ap_channel;
+    }
+    return err;
+}
+
+uint8_t radio_core_get_ap_channel(void)
+{
+    return s_ap_channel;
 }

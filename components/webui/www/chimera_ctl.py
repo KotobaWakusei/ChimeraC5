@@ -24,7 +24,7 @@ import threading
 import time
 
 APP_NAME = "ChimeraC5 Control"
-APP_VER = "1.1.0"
+APP_VER = "1.5.0"
 BAUD = 115200
 
 TOOL_LABEL = {
@@ -37,13 +37,23 @@ TOOL_LABEL = {
     "detect.deauth": "Deauth 检测",
     "wifi.monitor": "全帧监听",
     "ble.spam": "BLE 广播刷屏",
+    "ble.ibeacon": "iBeacon 泛洪",
+    "ble.eddystone": "Eddystone-URL 泛洪",
+    "ble.connectflood": "BLE 连接风暴",
+    "ble.drop": "蓝牙连接打断",
+    "wifi.probeflood": "Probe 泛洪",
+    "wifi.authflood": "Auth 泛洪",
 }
 
-ACTIVE_TOOLS = {"wifi.deauth", "wifi.beacon", "evilportal", "ble.spam"}
+ACTIVE_TOOLS = {"wifi.deauth", "wifi.beacon", "evilportal", "ble.spam",
+                "ble.ibeacon", "ble.eddystone", "ble.connectflood", "ble.drop",
+                "wifi.probeflood", "wifi.authflood"}
 
 SETTING_KEYS = ("ap_ssid", "ap_pass", "ap_auth", "ap_channel", "ap_max_conn", "ap_hidden",
                 "scan_active", "scan_show_hidden", "scan_min_ms", "scan_max_ms",
-                "ble_scan_sec", "ui_lang", "ui_refresh_ms")
+                "ble_scan_sec", "ui_lang", "ui_refresh_ms",
+                "deauth_burst", "deauth_interval_ms", "deauth_reason",
+                "beacon_interval_ms", "ble_spam_ms", "led_bright")
 MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 
 
@@ -541,6 +551,14 @@ class App:
         ttk.Button(box, text="列出工具 (tools)", command=lambda: self.send_cmd("tools")).pack(anchor="w", pady=2)
         ttk.Button(box, text="帮助 (help)", command=lambda: self.send_cmd("help")).pack(anchor="w", pady=2)
         ttk.Separator(box, orient="horizontal").pack(fill="x", pady=6)
+        ttk.Label(box, text="板载 LED（GPIO27）：").pack(anchor="w")
+        led_row = ttk.Frame(box)
+        led_row.pack(anchor="w", pady=2)
+        for label, cmd in (("自动", "led auto"), ("灭", "led off"), ("红", "led 255 0 0"),
+                           ("绿", "led 0 255 0"), ("蓝", "led 0 0 255")):
+            ttk.Button(led_row, text=label, width=4,
+                       command=lambda c=cmd: self.send_cmd(c)).pack(side="left", padx=1)
+        ttk.Separator(box, orient="horizontal").pack(fill="x", pady=6)
         ttk.Button(box, text="开始 Wi-Fi 扫描", style="Accent.TButton",
                    command=lambda: self._start_tool("wifi.scan", "run wifi.scan", "扫描中…")).pack(anchor="w", pady=2)
         ttk.Button(box, text="开始 BLE 扫描",
@@ -664,6 +682,7 @@ class App:
         grid.rowconfigure(1, weight=1)
         grid.rowconfigure(2, weight=1)
         grid.rowconfigure(3, weight=1)
+        grid.rowconfigure(4, weight=1)
 
         self._card_deauth(grid, 0, 0)
         self._card_beacon(grid, 0, 1)
@@ -672,9 +691,15 @@ class App:
         self._card_detect(grid, 2, 0)
         self._card_monitor(grid, 2, 1)
         self._card_blespam(grid, 3, 0)
+        self._card_probeflood(grid, 4, 0)
+        self._card_authflood(grid, 4, 1)
+        self._card_bleextra(grid, 5, 0, "ble.ibeacon", "iBeacon 泛洪（主动）", "启动泛洪")
+        self._card_bleextra(grid, 5, 1, "ble.eddystone", "Eddystone-URL 泛洪（主动）", "启动泛洪")
+        self._card_bleextra(grid, 6, 0, "ble.connectflood", "BLE 连接风暴（主动）", "启动风暴")
+        self._card_bleextra(grid, 6, 1, "ble.drop", "蓝牙连接打断（主动）", "启动打断")
         ttk.Label(grid, text="提示：同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听）。\n"
-                             "主动工具会切换信道或热点，Wi-Fi / WebUI 会短暂断开，属正常现象。",
-                  style="Dim.TLabel", justify="left").grid(row=3, column=1, sticky="nw", padx=8, pady=8)
+                             "主动工具会切换信道或热点，Wi-Fi / WebUI 会短暂断开；结束后自动恢复 AP 信道。",
+                  style="Dim.TLabel", justify="left").grid(row=7, column=0, columnspan=2, sticky="w", padx=8, pady=6)
 
     def _frame(self, parent, r, c, title):
         f = ttk.LabelFrame(parent, text=title, padding=8)
@@ -738,6 +763,57 @@ class App:
         st = ttk.Label(row2, text="待机", style="Dim.TLabel")
         st.pack(side="left", padx=6)
         self._reg_tool("wifi.beacon", b, s, st, active=True)
+
+    def _card_probeflood(self, parent, r, c):
+        f = self._frame(parent, r, c, "Probe 泛洪（主动 v0.7.0）")
+        row = ttk.Frame(f)
+        row.pack(fill="x")
+        ttk.Label(row, text="信道").pack(side="left")
+        self.pf_ch = ttk.Spinbox(row, from_=1, to=13, width=4)
+        self.pf_ch.set("6")
+        self.pf_ch.pack(side="left", padx=(3, 6))
+        ttk.Label(row, text="模式").pack(side="left")
+        self.pf_mode = ttk.Combobox(row, values=["0 随机 SSID", "1 预设 SSID 列表"], width=16, state="readonly")
+        self.pf_mode.current(0)
+        self.pf_mode.pack(side="left", padx=(3, 6))
+        ttk.Label(row, text="间隔ms").pack(side="left")
+        self.pf_int = ttk.Spinbox(row, from_=1, to=1000, width=5)
+        self.pf_int.set("10")
+        self.pf_int.pack(side="left", padx=(3, 6))
+        ttk.Label(row, text="秒").pack(side="left")
+        self.pf_secs = ttk.Spinbox(row, from_=0, to=3600, width=5)
+        self.pf_secs.set("30")
+        self.pf_secs.pack(side="left", padx=3)
+        row2 = ttk.Frame(f)
+        row2.pack(fill="x", pady=(6, 0))
+        b = ttk.Button(row2, text="启动 Probe 泛洪", style="Accent.TButton", command=self.probeflood_start)
+        b.pack(side="left")
+        s = ttk.Button(row2, text="停止", style="Danger.TButton", command=lambda: self._stop_tool("wifi.probeflood"))
+        s.pack(side="left", padx=4)
+        st = ttk.Label(row2, text="待机", style="Dim.TLabel")
+        st.pack(side="left", padx=6)
+        self._reg_tool("wifi.probeflood", b, s, st, active=True)
+        ttk.Label(f, text="参数顺序：信道 秒 间隔ms 模式（每帧随机源 MAC）", style="Dim.TLabel").pack(anchor="w", pady=(4, 0))
+
+    def _card_authflood(self, parent, r, c):
+        f = self._frame(parent, r, c, "Auth 泛洪（主动 v0.7.0）")
+        row = ttk.Frame(f)
+        row.pack(fill="x")
+        ttk.Label(row, text="针对上方目标 BSSID / 信道 / 频段；秒").pack(side="left")
+        self.af_secs = ttk.Spinbox(row, from_=0, to=3600, width=6)
+        self.af_secs.set("30")
+        self.af_secs.pack(side="left", padx=4)
+        row2 = ttk.Frame(f)
+        row2.pack(fill="x", pady=(6, 0))
+        b = ttk.Button(row2, text="启动 Auth 泛洪", style="Accent.TButton", command=self.authflood_start)
+        b.pack(side="left")
+        s = ttk.Button(row2, text="停止", style="Danger.TButton", command=lambda: self._stop_tool("wifi.authflood"))
+        s.pack(side="left", padx=4)
+        st = ttk.Label(row2, text="待机", style="Dim.TLabel")
+        st.pack(side="left", padx=6)
+        self._reg_tool("wifi.authflood", b, s, st, active=True)
+        ttk.Label(f, text="用随机客户端 MAC 连发 Open System 认证帧（每轮帧数/间隔见设置页）",
+                  style="Dim.TLabel").pack(anchor="w", pady=(4, 0))
 
     def _card_portal(self, parent, r, c):
         c0 = self.C
@@ -822,7 +898,8 @@ class App:
         row.pack(fill="x")
         ttk.Label(row, text="模式").pack(side="left")
         self.blespam_mode = ttk.Combobox(row, state="readonly", width=22, values=[
-            "0 混合轮换", "1 Apple", "2 Android/Google", "3 Samsung", "4 Windows Swift Pair"])
+            "0 混合轮换", "1 Apple", "2 Android/Google", "3 Samsung", "4 Windows Swift Pair",
+            "5 AirTag/FindMy", "6 随机设备名"])
         self.blespam_mode.current(0)
         self.blespam_mode.pack(side="left", padx=(3, 6))
         ttk.Label(row, text="秒").pack(side="left")
@@ -838,6 +915,25 @@ class App:
         st = ttk.Label(row2, text="待机", style="Dim.TLabel")
         st.pack(side="left", padx=6)
         self._reg_tool("ble.spam", b, s, st, active=True)
+
+    def _card_bleextra(self, parent, r, c, tool, title, btn_text):
+        f = self._frame(parent, r, c, title)
+        row = ttk.Frame(f)
+        row.pack(fill="x")
+        ttk.Label(row, text="秒").pack(side="left")
+        spin = ttk.Spinbox(row, from_=0, to=3600, width=5)
+        spin.set("30")
+        spin.pack(side="left", padx=3)
+        row2 = ttk.Frame(f)
+        row2.pack(fill="x", pady=(6, 0))
+        b = ttk.Button(row2, text=btn_text, style="Accent.TButton",
+                       command=lambda: self._start_tool(tool, ("run %s %s --authorized" % (tool, spin.get().strip()))))
+        b.pack(side="left")
+        s = ttk.Button(row2, text="停止", style="Danger.TButton", command=lambda: self._stop_tool(tool))
+        s.pack(side="left", padx=4)
+        st = ttk.Label(row2, text="待机", style="Dim.TLabel")
+        st.pack(side="left", padx=6)
+        self._reg_tool(tool, b, s, st, active=True)
 
 
     # ---------------- 设置 ----------------
@@ -864,6 +960,7 @@ class App:
         tab.columnconfigure(0, weight=1, uniform="s")
         tab.columnconfigure(1, weight=1, uniform="s")
         tab.rowconfigure(0, weight=1)
+        tab.rowconfigure(1, weight=1)
 
         ap = ttk.LabelFrame(tab, text=" 热点 AP（重启后生效） ", padding=10)
         ap.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
@@ -884,8 +981,19 @@ class App:
         self._set_field(sc, 5, "WebUI 语言 ui_lang", "ui_lang", "combo", ("zh", "en", "ja"))
         self._set_field(sc, 6, "WebUI 刷新间隔 ms（500–5000） ui_refresh_ms", "ui_refresh_ms", "entry")
 
+        atk = ttk.LabelFrame(tab, text=" 主动测试参数 / LED（仅授权网络） ", padding=10)
+        atk.grid(row=1, column=0, sticky="nsew", padx=4, pady=4)
+        self._set_field(atk, 0, "Deauth 每轮帧数（1–32） deauth_burst", "deauth_burst", "entry")
+        self._set_field(atk, 1, "Deauth 每轮间隔 ms（10–2000） deauth_interval_ms", "deauth_interval_ms", "entry")
+        self._set_field(atk, 2, "Deauth reason code（1–127） deauth_reason", "deauth_reason", "entry")
+        atk2 = ttk.LabelFrame(tab, text=" Beacon / BLE / LED ", padding=10)
+        atk2.grid(row=1, column=1, sticky="nsew", padx=4, pady=4)
+        self._set_field(atk2, 0, "Beacon 默认间隔 ms（10–1000） beacon_interval_ms", "beacon_interval_ms", "entry")
+        self._set_field(atk2, 1, "BLE 刷屏间隔 ms（10–1000） ble_spam_ms", "ble_spam_ms", "entry")
+        self._set_field(atk2, 2, "板载 LED 亮度 %（0–100，立即生效） led_bright", "led_bright", "entry")
+
         bar = ttk.Frame(tab)
-        bar.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=(10, 2))
+        bar.grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=(10, 2))
         ttk.Button(bar, text="读取设置 (get)", command=self.settings_read).pack(side="left", padx=2)
         ttk.Button(bar, text="应用设置 (set…)", style="Accent.TButton", command=self.settings_apply).pack(side="left", padx=2)
         ttk.Button(bar, text="恢复默认 (reset)", command=self.settings_defaults).pack(side="left", padx=2)
@@ -915,6 +1023,9 @@ class App:
         if "ble_scan_sec" in data: v["ble_scan_sec"].set(data["ble_scan_sec"])
         if "ui_lang" in data: v["ui_lang"].set(data["ui_lang"])
         if "ui_refresh_ms" in data: v["ui_refresh_ms"].set(data["ui_refresh_ms"])
+        for k in ("deauth_burst", "deauth_interval_ms", "deauth_reason",
+                  "beacon_interval_ms", "ble_spam_ms", "led_bright"):
+            if k in data: v[k].set(data[k])
 
     def settings_apply(self):
         if self.device is None:
@@ -926,8 +1037,14 @@ class App:
             smax = int(v["scan_max_ms"].get())
             ble = int(v["ble_scan_sec"].get())
             ref = int(v["ui_refresh_ms"].get())
+            db = int(v["deauth_burst"].get())
+            di = int(v["deauth_interval_ms"].get())
+            dr = int(v["deauth_reason"].get())
+            bi = int(v["beacon_interval_ms"].get())
+            sm = int(v["ble_spam_ms"].get())
+            lb = int(v["led_bright"].get())
         except (ValueError, KeyError):
-            self.set_status("数值字段格式不对（scan_min_ms / scan_max_ms / ble_scan_sec / ui_refresh_ms）")
+            self.set_status("数值字段格式不对（扫描/测试参数需为整数）")
             return
         if not (20 <= smin <= 500 and 40 <= smax <= 1000 and smax >= smin):
             self.set_status("扫描驻留时间非法：min 20–500，max 40–1000，且 max ≥ min")
@@ -937,6 +1054,12 @@ class App:
             return
         if not (500 <= ref <= 5000):
             self.set_status("ui_refresh_ms 需在 500–5000")
+            return
+        if not (1 <= db <= 32 and 10 <= di <= 2000 and 1 <= dr <= 127):
+            self.set_status("deauth_burst 1–32 / deauth_interval_ms 10–2000 / deauth_reason 1–127")
+            return
+        if not (10 <= bi <= 1000 and 10 <= sm <= 1000 and 0 <= lb <= 100):
+            self.set_status("beacon_interval_ms / ble_spam_ms 需 10–1000，led_bright 需 0–100")
             return
         ssid = v["ap_ssid"].get().strip()
         ap_pass = v["ap_pass"].get().strip()
@@ -955,6 +1078,12 @@ class App:
             "set ble_scan_sec %d" % ble,
             "set ui_lang %s" % v["ui_lang"].get(),
             "set ui_refresh_ms %d" % ref,
+            "set deauth_burst %d" % db,
+            "set deauth_interval_ms %d" % di,
+            "set deauth_reason %d" % dr,
+            "set beacon_interval_ms %d" % bi,
+            "set ble_spam_ms %d" % sm,
+            "set led_bright %d" % lb,
         ]
         self._set_queue = list(cmds)
         self.set_status("正在写入设置…")
@@ -965,7 +1094,7 @@ class App:
             self._set_queue = []
             return
         if not self._set_queue:
-            self.set_status("设置已写入（热点项需重启后生效）")
+            self.set_status("设置已写入（热点项在射频空闲时立即生效）")
             self.root.after(250, self.settings_read)
             return
         cmd = self._set_queue.pop(0)
@@ -1203,6 +1332,28 @@ class App:
         itv = self.beacon_int.get().strip()
         cmd = "run wifi.beacon %s %s %s %s --authorized" % (ch, secs, itv, mode)
         self._start_tool("wifi.beacon", cmd)
+
+    def probeflood_start(self):
+        mode = self.pf_mode.get().split()[0]
+        ch = self.pf_ch.get().strip()
+        secs = self.pf_secs.get().strip() or "30"
+        itv = self.pf_int.get().strip() or "10"
+        cmd = "run wifi.probeflood %s %s %s %s --authorized" % (ch, secs, itv, mode)
+        self._start_tool("wifi.probeflood", cmd)
+
+    def authflood_start(self):
+        bssid = self.tgt_bssid.get().strip().lower()
+        ch = self.tgt_ch.get().strip()
+        band = self.tgt_band.get().strip()
+        secs = self.af_secs.get().strip() or "30"
+        if not MAC_RE.match(bssid):
+            self.set_status("Auth 泛洪：先选目标或填写 BSSID")
+            return
+        if not ch.isdigit() or band not in ("2.4g", "5g"):
+            self.set_status("Auth 泛洪：信道或频段无效")
+            return
+        cmd = "run wifi.authflood %s %s %s %s --authorized" % (bssid, ch, band, secs)
+        self._start_tool("wifi.authflood", cmd)
 
     def eapol_start(self):
         bssid = self.tgt_bssid.get().strip().lower()

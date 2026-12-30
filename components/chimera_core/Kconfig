@@ -1,0 +1,31 @@
+menu "ChimeraC5 LED"
+
+    choice CHIMERA_LED_TYPE
+        prompt "板载 LED 类型"
+        default CHIMERA_LED_WS2812
+
+        config CHIMERA_LED_NONE
+            bool "不使用 LED"
+        config CHIMERA_LED_WS2812
+            bool "WS2812 可寻址 RGB（ESP32-C5-DevKitC-1，GPIO27）"
+        config CHIMERA_LED_GPIO_SINGLE
+            bool "单色 GPIO LED（Seeed XIAO ESP32-C5，GPIO27，低电平点亮）"
+    endchoice
+
+    config CHIMERA_LED_GPIO
+        int "LED GPIO 编号"
+        range 0 28
+        default 27
+
+    config CHIMERA_LED_SINGLE_ACTIVE_LOW
+        bool "单色 LED 低电平点亮"
+        default y
+        depends on CHIMERA_LED_GPIO_SINGLE
+
+    config CHIMERA_LED_BRIGHTNESS
+        int "LED 亮度 (0-100，0=关闭)"
+        range 0 100
+        default 35
+        depends on !CHIMERA_LED_NONE
+
+endmenu

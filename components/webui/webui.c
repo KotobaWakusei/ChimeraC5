@@ -17,17 +17,21 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "chimera_led.h"
 #include "chimera_mac.h"
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "chimera_tool.h"
 #include "chimera_version.h"
+#include "mod_authflood.h"
 #include "mod_beacon.h"
 #include "mod_ble_scan.h"
 #include "mod_ble_spam.h"
+#include "mod_ble_extra.h"
 #include "mod_deauth.h"
 #include "mod_evilportal.h"
 #include "mod_monitor.h"
+#include "mod_probeflood.h"
 #include "mod_scan.h"
 #include "radio_core.h"
 #include "sysmon.h"
@@ -425,19 +429,24 @@ static esp_err_t settings_get(httpd_req_t *req)
     json_escape(cfg.ap_pass, pass_esc, sizeof(pass_esc));
     json_escape(s_ap_ssid, active_esc, sizeof(active_esc));
 
-    char buf[1536];
+    char buf[1792];
     int n = snprintf(buf, sizeof(buf),
                      "{\"ap_ssid\":\"%s\",\"ap_pass\":\"%s\",\"ap_auth\":\"%s\","
                      "\"ap_channel\":%u,\"ap_max_conn\":%u,\"ap_hidden\":%u,"
                      "\"scan_active\":%u,\"scan_show_hidden\":%u,"
                      "\"scan_min_ms\":%u,\"scan_max_ms\":%u,"
                      "\"ble_scan_sec\":%u,\"ui_lang\":\"%s\",\"ui_refresh_ms\":%u,"
+                     "\"deauth_burst\":%u,\"deauth_interval_ms\":%u,\"deauth_reason\":%u,"
+                     "\"beacon_interval_ms\":%u,\"ble_spam_ms\":%u,\"led_bright\":%u,"
                      "\"active_ap_ssid\":\"%s\",\"active_ap_auth\":\"%s\"}",
                      ssid_esc, pass_esc, cfg.ap_auth,
                      (unsigned)cfg.ap_channel, (unsigned)cfg.ap_max_conn, (unsigned)cfg.ap_hidden,
                      (unsigned)cfg.scan_active, (unsigned)cfg.scan_show_hidden,
                      (unsigned)cfg.scan_min_ms, (unsigned)cfg.scan_max_ms,
                      (unsigned)cfg.ble_scan_sec, cfg.ui_lang, (unsigned)cfg.ui_refresh_ms,
+                     (unsigned)cfg.deauth_burst, (unsigned)cfg.deauth_interval_ms,
+                     (unsigned)cfg.deauth_reason, (unsigned)cfg.beacon_interval_ms,
+                     (unsigned)cfg.ble_spam_ms, (unsigned)cfg.led_bright,
                      active_esc, s_ap_auth_name);
     if (n <= 0 || n >= (int)sizeof(buf)) {
         return httpd_resp_send_500(req);
@@ -489,6 +498,7 @@ static esp_err_t settings_post(httpd_req_t *req)
 
     chimera_settings_t cfg;
     chimera_settings_load(&cfg);
+    chimera_settings_t old_cfg = cfg;
 
     const char *bad = NULL;
     char val[96];
@@ -533,6 +543,12 @@ static esp_err_t settings_post(httpd_req_t *req)
     if (bad == NULL) bad = apply_num(body, "scan_max_ms", 40, 1000, F_U16, &cfg.scan_max_ms);
     if (bad == NULL) bad = apply_num(body, "ble_scan_sec", 2, 60, F_U16, &cfg.ble_scan_sec);
     if (bad == NULL) bad = apply_num(body, "ui_refresh_ms", 500, 5000, F_U16, &cfg.ui_refresh_ms);
+    if (bad == NULL) bad = apply_num(body, "deauth_burst", 1, 32, F_U8, &cfg.deauth_burst);
+    if (bad == NULL) bad = apply_num(body, "deauth_interval_ms", 10, 2000, F_U16, &cfg.deauth_interval_ms);
+    if (bad == NULL) bad = apply_num(body, "deauth_reason", 1, 127, F_U8, &cfg.deauth_reason);
+    if (bad == NULL) bad = apply_num(body, "beacon_interval_ms", 10, 1000, F_U16, &cfg.beacon_interval_ms);
+    if (bad == NULL) bad = apply_num(body, "ble_spam_ms", 10, 1000, F_U16, &cfg.ble_spam_ms);
+    if (bad == NULL) bad = apply_num(body, "led_bright", 0, 100, F_U8, &cfg.led_bright);
 
     if (bad == NULL && cfg.scan_max_ms < cfg.scan_min_ms) {
         bad = "scan_max_ms<scan_min_ms";
@@ -550,7 +566,36 @@ static esp_err_t settings_post(httpd_req_t *req)
         httpd_resp_set_status(req, "500 Internal Server Error");
         return httpd_resp_sendstr(req, "{\"ok\":false,\"err\":\"nvs save failed\"}");
     }
-    return httpd_resp_sendstr(req, "{\"ok\":true,\"reboot_required\":true}");
+
+    /* LED 亮度立即生效 */
+    chimera_led_set_brightness(cfg.led_bright);
+
+    /*
+     * v0.7.0 热点切换优化：AP 相关设置改了就立即重配 AP（无需重启），
+     * 仅在射频被其他任务占用时延后（任务结束/重启后生效）。
+     */
+    bool ap_changed = strcmp(old_cfg.ap_ssid, cfg.ap_ssid) != 0 ||
+                      strcmp(old_cfg.ap_pass, cfg.ap_pass) != 0 ||
+                      strcmp(old_cfg.ap_auth, cfg.ap_auth) != 0 ||
+                      old_cfg.ap_channel != cfg.ap_channel ||
+                      old_cfg.ap_max_conn != cfg.ap_max_conn ||
+                      old_cfg.ap_hidden != cfg.ap_hidden;
+    bool ap_applied = false;
+    if (ap_changed && chimera_radio_owner() == NULL) {
+        if (radio_core_restore_default_ap() == ESP_OK) {
+            ap_applied = true;
+            /* 更新 /api/settings 里展示的当前生效 SSID / 加密方式 */
+            uint8_t mac[6] = {0};
+            esp_wifi_get_mac(WIFI_IF_STA, mac);
+            char auto_ssid[24];
+            snprintf(auto_ssid, sizeof(auto_ssid), "ChimeraC5-%02X%02X", mac[4], mac[5]);
+            snprintf(s_ap_ssid, sizeof(s_ap_ssid), "%s", cfg.ap_ssid[0] ? cfg.ap_ssid : auto_ssid);
+            snprintf(s_ap_auth_name, sizeof(s_ap_auth_name), "%s", cfg.ap_auth);
+        }
+    }
+    return httpd_resp_sendstr(req, ap_applied
+        ? "{\"ok\":true,\"reboot_required\":false,\"ap_applied\":true}"
+        : "{\"ok\":true,\"reboot_required\":true,\"ap_applied\":false}");
 }
 
 static esp_err_t settings_reset_post(httpd_req_t *req)
@@ -740,6 +785,47 @@ static esp_err_t attack_start_post(httpd_req_t *req)
         return reply_err(req, t != NULL ? t->run(0, NULL) : ESP_ERR_NOT_FOUND);
     }
 
+    if (strcmp(tool, "probeflood") == 0) {
+        if (!authorized) {
+            return reply_forbidden(req);
+        }
+        long ch = 6, mode = 0, interval = 10, secs = 30;
+        if (form_get(body, "ch", val, sizeof(val))) ch = strtol(val, NULL, 10);
+        if (form_get(body, "mode", val, sizeof(val))) mode = strtol(val, NULL, 10);
+        if (form_get(body, "interval", val, sizeof(val))) interval = strtol(val, NULL, 10);
+        if (form_get(body, "secs", val, sizeof(val))) secs = strtol(val, NULL, 10);
+        if (ch < 1 || ch > 13 || (mode != 0 && mode != 1) ||
+            interval < 1 || interval > 1000 || secs < 0 || secs > 3600) {
+            return reply_bad(req, "probeflood params");
+        }
+        mod_probeflood_configure((uint8_t)ch, (uint8_t)mode, (uint16_t)interval, (uint16_t)secs);
+        const chimera_tool_t *t = chimera_tool_find("wifi.probeflood");
+        return reply_err(req, t != NULL ? t->run(0, NULL) : ESP_ERR_NOT_FOUND);
+    }
+
+    if (strcmp(tool, "authflood") == 0) {
+        if (!authorized) {
+            return reply_forbidden(req);
+        }
+        uint8_t bssid[6];
+        if (!form_get(body, "bssid", val, sizeof(val)) || !chimera_mac_parse(val, bssid)) {
+            return reply_bad(req, "bssid");
+        }
+        long ch = 1, band = 0, secs = 30;
+        if (form_get(body, "ch", val, sizeof(val))) ch = strtol(val, NULL, 10);
+        if (form_get(body, "band", val, sizeof(val))) band = strtol(val, NULL, 10);
+        if (form_get(body, "secs", val, sizeof(val))) secs = strtol(val, NULL, 10);
+        if (!radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch) || ch < 1) {
+            return reply_bad(req, "ch/band");
+        }
+        if (secs < 0 || secs > 3600) {
+            return reply_bad(req, "secs");
+        }
+        mod_authflood_configure(bssid, (uint8_t)ch, band ? 1 : 0, (uint16_t)secs);
+        const chimera_tool_t *t = chimera_tool_find("wifi.authflood");
+        return reply_err(req, t != NULL ? t->run(0, NULL) : ESP_ERR_NOT_FOUND);
+    }
+
     if (strcmp(tool, "portal") == 0) {
         if (!authorized) {
             return reply_forbidden(req);
@@ -785,12 +871,34 @@ static esp_err_t attack_start_post(httpd_req_t *req)
         long mode = 0, secs = 30;
         if (form_get(body, "mode", val, sizeof(val))) mode = strtol(val, NULL, 10);
         if (form_get(body, "secs", val2, sizeof(val2))) secs = strtol(val2, NULL, 10);
-        if (mode < 0 || mode > 4 || secs < 0 || secs > 3600) {
+        if (mode < 0 || mode > 6 || secs < 0 || secs > 3600) {
             return reply_bad(req, "blespam params");
         }
         mod_ble_spam_configure((uint8_t)mode, (uint16_t)secs);
         const chimera_tool_t *t = chimera_tool_find("ble.spam");
         return reply_err(req, t != NULL ? t->run(0, NULL) : ESP_ERR_NOT_FOUND);
+    }
+
+    if (strcmp(tool, "ibeacon") == 0 || strcmp(tool, "eddystone") == 0 ||
+        strcmp(tool, "connectflood") == 0 || strcmp(tool, "drop") == 0) {
+        if (!authorized) {
+            return reply_forbidden(req);
+        }
+        long secs = 30;
+        if (form_get(body, "secs", val2, sizeof(val2))) secs = strtol(val2, NULL, 10);
+        if (secs < 0 || secs > 3600) {
+            return reply_bad(req, "params");
+        }
+        mod_ble_extra_mode_t m = MOD_BLE_EXTRA_IBEACON;
+        if (strcmp(tool, "eddystone") == 0) {
+            m = MOD_BLE_EXTRA_EDDYSTONE;
+        } else if (strcmp(tool, "connectflood") == 0) {
+            m = MOD_BLE_EXTRA_CONNECT;
+        } else if (strcmp(tool, "drop") == 0) {
+            m = MOD_BLE_EXTRA_DROP;
+        }
+        mod_ble_extra_configure(m, (uint16_t)secs);
+        return reply_err(req, mod_ble_extra_start(m));
     }
 
     return reply_bad(req, "tool");
@@ -814,12 +922,19 @@ static esp_err_t attack_stop_post(httpd_req_t *req)
         err = mod_deauth_stop();
     } else if (strcmp(tool, "beacon") == 0) {
         err = mod_beacon_stop();
+    } else if (strcmp(tool, "probeflood") == 0) {
+        err = mod_probeflood_stop();
+    } else if (strcmp(tool, "authflood") == 0) {
+        err = mod_authflood_stop();
     } else if (strcmp(tool, "portal") == 0) {
         err = mod_evilportal_stop();
     } else if (strcmp(tool, "eapol") == 0 || strcmp(tool, "detect") == 0 || strcmp(tool, "monitor") == 0) {
         err = mod_monitor_stop();
     } else if (strcmp(tool, "blespam") == 0) {
         err = mod_ble_spam_stop();
+    } else if (strcmp(tool, "ibeacon") == 0 || strcmp(tool, "eddystone") == 0 ||
+               strcmp(tool, "connectflood") == 0 || strcmp(tool, "drop") == 0) {
+        err = mod_ble_extra_stop();
     } else if (strcmp(tool, "scan") == 0) {
         const chimera_tool_t *t = chimera_tool_find("wifi.scan");
         err = (t != NULL && t->stop != NULL) ? t->stop() : ESP_ERR_NOT_FOUND;
@@ -851,6 +966,18 @@ static esp_err_t attack_status_get(httpd_req_t *req)
     cw_printf(&w, "\"beacon\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"failed\":%lu},",
               b.running ? "true" : "false", b.done ? "true" : "false",
               (unsigned long)b.sent, (unsigned long)b.failed);
+
+    mod_probeflood_status_t pf;
+    mod_probeflood_get_status(&pf);
+    cw_printf(&w, "\"probeflood\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"failed\":%lu},",
+              pf.running ? "true" : "false", pf.done ? "true" : "false",
+              (unsigned long)pf.sent, (unsigned long)pf.failed);
+
+    mod_authflood_status_t af;
+    mod_authflood_get_status(&af);
+    cw_printf(&w, "\"authflood\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"failed\":%lu,\"last_err\":%d},",
+              af.running ? "true" : "false", af.done ? "true" : "false",
+              (unsigned long)af.sent, (unsigned long)af.failed, (int)af.last_err);
 
     mod_evilportal_status_t p;
     mod_evilportal_get_status(&p);
@@ -908,9 +1035,19 @@ static esp_err_t attack_status_get(httpd_req_t *req)
 
     mod_ble_spam_status_t bs;
     mod_ble_spam_get_status(&bs);
-    cw_printf(&w, "\"blespam\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"errors\":%lu}",
+    cw_printf(&w, "\"blespam\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"errors\":%lu},",
               bs.running ? "true" : "false", bs.done ? "true" : "false",
               (unsigned long)bs.sent, (unsigned long)bs.errors);
+
+    static const char *const bx_keys[MOD_BLE_EXTRA_MODE_COUNT] = { "ibeacon", "eddystone", "connectflood", "drop" };
+    for (int i = 0; i < MOD_BLE_EXTRA_MODE_COUNT; i++) {
+        mod_ble_extra_status_t xs;
+        mod_ble_extra_get_status((mod_ble_extra_mode_t)i, &xs);
+        cw_printf(&w, "\"%s\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"errors\":%lu,\"events\":%lu}%s",
+                  bx_keys[i], xs.running ? "true" : "false", xs.done ? "true" : "false",
+                  (unsigned long)xs.sent, (unsigned long)xs.errors, (unsigned long)xs.events,
+                  (i == MOD_BLE_EXTRA_MODE_COUNT - 1) ? "" : ",");
+    }
 
     cw_end_json(&w);
     return ESP_OK;
