@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.11.4">
+<link rel="stylesheet" href="/style.css?v=0.12.0">
 </head>
 <body>
 <header id="topbar">
@@ -397,6 +397,16 @@
       </fieldset>
 
       <fieldset class="group">
+        <legend data-i18n="set.group.boot">开机与按键</legend>
+        <div class="grid">
+          <label class="blk chk"><input name="boot_scan" type="checkbox">
+            <span data-i18n="set.boot_scan">开机自动扫描 Wi-Fi + 蓝牙（重启后生效）</span>
+          </label>
+          <p class="note" data-i18n="set.button_note">板载 BOOT 按键（GPIO28）：每按一次开/关不限时的 Beacon 假 Wi-Fi；再次按下停止。RESET 为硬件复位键。信标信道优先取上次扫描中信号最强的 2.4GHz AP，否则使用 AP 信道设置。</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
         <legend data-i18n="set.group.ui">界面与语言</legend>
         <div class="grid">
           <label class="blk"><span data-i18n="set.ui_lang">界面语言（默认中文）</span>
@@ -434,6 +444,6 @@
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.11.4"></script>
+<script src="/app.js?v=0.12.0"></script>
 </body>
 </html>

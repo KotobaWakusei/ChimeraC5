@@ -68,8 +68,8 @@ void app_main(void)
     printf("\nChimeraC5 v%s (ESP32-C5)\n", CHIMERA_VERSION_FULL);
     printf("Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看命令。\n\n");
 
-    /* 临时按键探测固件：上电后 5 分钟内打印候选 GPIO 电平变化（按键发现用） */
-    chimera_buttons_probe_start(300);
+    /* BOOT 按键（GPIO28）开关不限时 Beacon；boot_scan=1 时开机自动扫描 Wi-Fi+BLE */
+    chimera_buttons_start();
 
     /*
      * 串口 CLI。

@@ -26,6 +26,7 @@
 #define KEY_BEACON_INT    "b_int"
 #define KEY_BLE_SPAM_MS   "s_ms"
 #define KEY_LED_BRIGHT    "led_bright"
+#define KEY_BOOT_SCAN     "boot_scan"
 
 static const char *TAG = "settings";
 
@@ -58,6 +59,7 @@ void chimera_settings_defaults(chimera_settings_t *s)
     s->beacon_interval_ms = 50;
     s->ble_spam_ms = 100;
     s->led_bright = 35;
+    s->boot_scan = 1;
 }
 
 static bool lang_valid(const char *lang)
@@ -132,6 +134,9 @@ static void sanitize(chimera_settings_t *s)
     if (s->led_bright > 100) {
         s->led_bright = 35;
     }
+    if (s->boot_scan > 1) {
+        s->boot_scan = 1;
+    }
 }
 
 static void get_str(nvs_handle_t h, const char *key, char *dst, size_t dst_size, char *buf, size_t buf_size)
@@ -173,6 +178,7 @@ esp_err_t chimera_settings_load(chimera_settings_t *s)
     (void)nvs_get_u16(h, KEY_BEACON_INT, &s->beacon_interval_ms);
     (void)nvs_get_u16(h, KEY_BLE_SPAM_MS, &s->ble_spam_ms);
     (void)nvs_get_u8(h, KEY_LED_BRIGHT, &s->led_bright);
+    (void)nvs_get_u8(h, KEY_BOOT_SCAN, &s->boot_scan);
 
     nvs_close(h);
     sanitize(s);
@@ -211,6 +217,7 @@ esp_err_t chimera_settings_save(const chimera_settings_t *s)
     if (err == ESP_OK) err = nvs_set_u16(h, KEY_BEACON_INT, s->beacon_interval_ms);
     if (err == ESP_OK) err = nvs_set_u16(h, KEY_BLE_SPAM_MS, s->ble_spam_ms);
     if (err == ESP_OK) err = nvs_set_u8(h, KEY_LED_BRIGHT, s->led_bright);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_BOOT_SCAN, s->boot_scan);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     return err;

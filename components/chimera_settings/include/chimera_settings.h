@@ -39,6 +39,7 @@ typedef struct {
     uint16_t beacon_interval_ms;  /* Beacon 泛洪默认间隔，10-1000 ms，默认 50 */
     uint16_t ble_spam_ms;         /* BLE 刷屏/广播间隔，10-1000 ms，默认 100 */
     uint8_t  led_bright;          /* 板载 LED 亮度，0-100%，默认 35（保存后立即生效） */
+    uint8_t  boot_scan;           /* 1=开机自动扫描 Wi-Fi+BLE（默认），0=关闭 */
 
     /* --- WebUI 界面 --- */
     char     ui_lang[8];       /* zh / en / ja，默认 zh */
