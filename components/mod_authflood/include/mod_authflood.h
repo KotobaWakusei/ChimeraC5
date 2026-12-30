@@ -30,9 +30,6 @@ typedef struct {
 } mod_authflood_status_t;
 
 void mod_authflood_configure(const uint8_t bssid[6], uint8_t channel, uint8_t band, uint16_t secs);
-/* 伪造客户端 MAC 池大小 1–64（默认 16）：实机发现每帧新随机 MAC 会让 C5 驱动很快进入
- * ESP_ERR_NO_MEM；复用一个小池子可显著减少驱动侧逐 SA 状态分配。CLI: pool=N */
-void mod_authflood_set_pool_size(uint8_t n);
 esp_err_t mod_authflood_stop(void);
 void mod_authflood_get_status(mod_authflood_status_t *out);
 

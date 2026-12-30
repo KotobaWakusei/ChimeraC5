@@ -1,5 +1,5 @@
 #pragma once
 
 /* ChimeraC5 固件版本（WebUI / 串口横幅 / /api/info 统一引用） */
-#define CHIMERA_VERSION "0.11.2"
-#define CHIMERA_VERSION_FULL "0.11.2-c5tx"
+#define CHIMERA_VERSION "0.11.3"
+#define CHIMERA_VERSION_FULL "0.11.3-c5tx"
