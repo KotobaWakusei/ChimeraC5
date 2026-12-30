@@ -325,6 +325,13 @@ run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数�
 - 桌面软件 1.4.0：`TOOL_LABEL` / 攻击页新增 3 张卡片（row 5–6），BLE 刷屏模式下拉扩展到 0–6。
 
 
+
+### 4.4.2 v0.8.1 重连修复与 LED 设置分组
+
+- **重连后不再卡在“热点切换中/重连中”**：所有前端请求改为带超时（AbortController，2.5–8 秒）并防并发堆积，热点切换/扫描 5G 断线时旧请求会及时中止，不会占满浏览器连接池；恢复后自动刷新当前页（Wi-Fi 扫描 / 蓝牙扫描 / 攻击状态 / 设置 / 关于）并显示「已重新连接，已刷新数据」，顶栏 CPU/内存同时刷新；监听浏览器 `online` 事件立即重拉数据。
+- **蓝牙页同样受益**：断开期间显示「连接断开，正在重连…」，重连后恢复列表与状态。
+- **板载 LED**：设置页新增独立「板载 LED 状态灯」分组，可调亮度 0–100%（保存后立即生效，NVS `led_bright`）。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。

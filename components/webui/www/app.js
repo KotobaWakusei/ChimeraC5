@@ -15,7 +15,7 @@
       'scan.start': '扫描 Wi-Fi（2.4G + 5G）', 'scan.stop': '停止',
       'scan.idle': '就绪', 'scan.starting': '正在启动扫描…',
       'scan.running': '扫描中…（切 5 GHz 时热点会短暂断开）', 'scan.done': '扫描完成',
-      'scan.disconnected': '热点切换中，正在重连…', 'scan.fail': '启动失败：',
+      'scan.disconnected': '连接断开，正在重连…', 'scan.fail': '启动失败：', 'scan.reconnected': '已重新连接，已刷新数据',
       'scan.k24': '2.4 GHz', 'scan.k5': '5 GHz', 'scan.total': '合计', 'scan.strongest': '最强信号',
       'scan.search': '搜索 SSID / BSSID / 加密…', 'scan.band.all': '全部频段',
       'scan.sort.rssi': '信号最强优先', 'scan.sort.ch': '按信道', 'scan.sort.ssid': '按 SSID',
@@ -34,7 +34,7 @@
       'set.group.atk': '主动测试参数（仅授权网络，保存后下次启动工具生效）', 'set.group.ui': '界面与语言',
       'set.deauth_burst': 'Deauth 每轮帧数（1–32）', 'set.deauth_interval': 'Deauth 每轮间隔（ms，10–2000）',
       'set.deauth_reason': 'Deauth reason code（1–127，默认 7）', 'set.beacon_interval': 'Beacon 泛洪默认间隔（ms，10–1000）',
-      'set.ble_spam_ms': 'BLE 刷屏广播间隔（ms，10–1000）', 'set.led_bright': '板载 LED 亮度（0–100%，保存后立即生效）',
+      'set.ble_spam_ms': 'BLE 刷屏广播间隔（ms，10–1000）', 'set.led_bright': '板载 LED 亮度（0–100%，保存后立即生效）', 'set.group.led': '板载 LED 状态灯',
       'set.ap_ssid': 'AP 名称（留空 = 自动 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自动（ChimeraC5-XXXX）',
       'set.ap_pass': 'AP 密码（8–63 个 ASCII 可见字符）', 'set.ap_auth': 'AP 加密方式',
       'auth.open': '开放网络（无密码）', 'auth.wpa2': '仅 WPA2-PSK',
@@ -92,7 +92,7 @@
       'scan.start': 'Scan Wi-Fi (2.4G + 5G)', 'scan.stop': 'Stop',
       'scan.idle': 'Ready', 'scan.starting': 'Starting scan…',
       'scan.running': 'Scanning… (AP drops briefly while switching to 5 GHz)', 'scan.done': 'Scan complete',
-      'scan.disconnected': 'Reconnecting…', 'scan.fail': 'Start failed: ',
+      'scan.disconnected': 'Connection lost, reconnecting…', 'scan.fail': 'Start failed: ', 'scan.reconnected': 'Reconnected, data refreshed',
       'scan.k24': '2.4 GHz', 'scan.k5': '5 GHz', 'scan.total': 'Total', 'scan.strongest': 'Strongest',
       'scan.search': 'Search SSID / BSSID / auth…', 'scan.band.all': 'All bands',
       'scan.sort.rssi': 'Strongest RSSI first', 'scan.sort.ch': 'By channel', 'scan.sort.ssid': 'By SSID',
@@ -111,7 +111,7 @@
       'set.group.atk': 'Active test parameters (authorized networks only; applied on next tool start)', 'set.group.ui': 'Interface & language',
       'set.deauth_burst': 'Deauth frames per round (1–32)', 'set.deauth_interval': 'Deauth round interval (ms, 10–2000)',
       'set.deauth_reason': 'Deauth reason code (1–127, default 7)', 'set.beacon_interval': 'Beacon flood default interval (ms, 10–1000)',
-      'set.ble_spam_ms': 'BLE spam advertising interval (ms, 10–1000)', 'set.led_bright': 'Onboard LED brightness (0–100%, applies immediately)',
+      'set.ble_spam_ms': 'BLE spam advertising interval (ms, 10–1000)', 'set.led_bright': 'Onboard LED brightness (0–100%, applies immediately)', 'set.group.led': 'Onboard LED',
       'set.ap_ssid': 'AP name (empty = auto ChimeraC5-XXXX)', 'set.ap_ssid.ph': 'Auto (ChimeraC5-XXXX)',
       'set.ap_pass': 'AP password (8–63 ASCII chars)', 'set.ap_auth': 'AP security mode',
       'auth.open': 'Open network (no password)', 'auth.wpa2': 'WPA2-PSK only',
@@ -169,7 +169,7 @@
       'scan.start': 'Wi-Fi スキャン（2.4G + 5G）', 'scan.stop': '停止',
       'scan.idle': '待機', 'scan.starting': 'スキャン開始中…',
       'scan.running': 'スキャン中…（5 GHz 切替中は AP が一時切断）', 'scan.done': 'スキャン完了',
-      'scan.disconnected': '再接続中…', 'scan.fail': '開始失敗：',
+      'scan.disconnected': '接続切断、再接続中…', 'scan.fail': '開始失敗：', 'scan.reconnected': '再接続しました（更新済み）',
       'scan.k24': '2.4 GHz', 'scan.k5': '5 GHz', 'scan.total': '合計', 'scan.strongest': '最強信号',
       'scan.search': 'SSID / BSSID / 暗号化を検索…', 'scan.band.all': 'すべての帯域',
       'scan.sort.rssi': '電波強度順', 'scan.sort.ch': 'チャネル順', 'scan.sort.ssid': 'SSID 順',
@@ -188,7 +188,7 @@
       'set.group.atk': 'アクティブテスト設定（許可ネットワーク専用・次回のツール起動時に反映）', 'set.group.ui': 'UI と言語',
       'set.deauth_burst': 'Deauth 1 ラウンドのフレーム数（1–32）', 'set.deauth_interval': 'Deauth ラウンド間隔（ms、10–2000）',
       'set.deauth_reason': 'Deauth reason code（1–127、既定 7）', 'set.beacon_interval': 'Beacon フラッド既定間隔（ms、10–1000）',
-      'set.ble_spam_ms': 'BLE スパム広告間隔（ms、10–1000）', 'set.led_bright': 'オンボード LED 輝度（0–100%、保存後すぐ反映）',
+      'set.ble_spam_ms': 'BLE スパム広告間隔（ms、10–1000）', 'set.led_bright': 'オンボード LED 輝度（0–100%、保存後すぐ反映）', 'set.group.led': 'オンボード LED',
       'set.ap_ssid': 'AP 名（空 = 自動 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自動（ChimeraC5-XXXX）',
       'set.ap_pass': 'AP パスワード（8–63 文字の ASCII）', 'set.ap_auth': 'AP 暗号化方式',
       'auth.open': 'オープン（パスワードなし）', 'auth.wpa2': 'WPA2-PSK のみ',
@@ -300,9 +300,21 @@
     el.style.width = p + '%';
     el.className = p >= 80 ? 'hi' : (p >= 50 ? 'mid' : 'lo');
   }
+  async function apiFetch(url, opts, ms) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms || 3000);
+    try {
+      const o = Object.assign({ cache: 'no-store', signal: ctl.signal }, opts || {});
+      return await fetch(url, o);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  let sysWasOffline = false;
   async function pollSys() {
     try {
-      const r = await fetch('/api/sysinfo', { cache: 'no-store' });
+      const r = await apiFetch('/api/sysinfo');
       if (!r.ok) throw new Error('http');
       const d = await r.json();
       $('cpu-val').textContent = d.cpu + '%';
@@ -311,7 +323,17 @@
       setMeterBar($('cpu-bar'), d.cpu);
       setMeterBar($('mem-bar'), d.mem_used);
       $('sysbar').classList.remove('offline');
+      if (sysWasOffline) {
+        sysWasOffline = false;
+        /* 重连成功：立刻刷新当前页数据，让用户看到最新信息 */
+        if (tab === 'scan') pollWifi();
+        else if (tab === 'ble') pollBle();
+        else if (tab === 'attack') pollAttack();
+        else if (tab === 'settings') loadSettings();
+        else if (tab === 'about') loadInfo();
+      }
     } catch (e) {
+      sysWasOffline = true;
       $('sysbar').classList.add('offline');
     }
   }
@@ -378,29 +400,39 @@
     buildTargets();
     updateWifiStatus();
   }
+  let wifiPolling = false;
   async function pollWifi() {
+    if (wifiPolling) return;
+    wifiPolling = true;
     try {
-      const r = await fetch('/api/results', { cache: 'no-store' });
+      const r = await apiFetch('/api/results');
       if (!r.ok) throw new Error('http');
       const j = await r.json();
       const s = JSON.stringify(j);
-      if (wifiOffline || !wifiData || s !== JSON.stringify(wifiData)) {
+      const wasOffline = wifiOffline;
+      if (wasOffline || !wifiData || s !== JSON.stringify(wifiData)) {
         wifiOffline = false;
         wifiData = j;
         renderWifi();
+        if (wasOffline) {
+          $('scan-status').textContent = t('scan.reconnected');
+          pollSys();
+        }
       } else {
         updateWifiStatus();
       }
     } catch (e) {
       wifiOffline = true;
       updateWifiStatus();
+    } finally {
+      wifiPolling = false;
     }
   }
   $('btn-scan').addEventListener('click', async () => {
     $('btn-scan').disabled = true;
     $('scan-status').textContent = t('scan.starting');
     try {
-      const r = await fetch('/api/scan', { method: 'POST' });
+      const r = await apiFetch('/api/scan', { method: 'POST' }, 5000);
       const d = await r.json().catch(() => ({}));
       if (!r.ok && d && d.err && d.err !== 'already running') {
         $('scan-status').textContent = t('scan.fail') + d.err;
@@ -411,7 +443,7 @@
   });
   $('btn-scan-stop').addEventListener('click', async () => {
     $('btn-scan-stop').disabled = true;
-    try { await fetch('/api/scan/stop', { method: 'POST' }); } catch (e) {}
+    try { await apiFetch('/api/scan/stop', { method: 'POST' }, 5000); } catch (e) {}
     $('btn-scan-stop').disabled = false;
     setTimeout(pollWifi, 250);
   });
@@ -455,29 +487,39 @@
     tb.innerHTML = html || '<tr><td colspan="4" class="empty">' + esc((d.devs && d.devs.length) ? t('ble.nomatch') : t('ble.empty')) + '</td></tr>';
     updateBleStatus();
   }
+  let blePolling = false;
   async function pollBle() {
+    if (blePolling) return;
+    blePolling = true;
     try {
-      const r = await fetch('/api/ble/results', { cache: 'no-store' });
+      const r = await apiFetch('/api/ble/results');
       if (!r.ok) throw new Error('http');
       const j = await r.json();
       const s = JSON.stringify(j);
-      if (bleOffline || !bleData || s !== JSON.stringify(bleData)) {
+      const wasOffline = bleOffline;
+      if (wasOffline || !bleData || s !== JSON.stringify(bleData)) {
         bleOffline = false;
         bleData = j;
         renderBle();
+        if (wasOffline) {
+          $('ble-status').textContent = t('scan.reconnected');
+          pollSys();
+        }
       } else {
         updateBleStatus();
       }
     } catch (e) {
       bleOffline = true;
       updateBleStatus();
+    } finally {
+      blePolling = false;
     }
   }
   $('btn-ble').addEventListener('click', async () => {
     $('btn-ble').disabled = true;
     $('ble-status').textContent = t('ble.starting');
     try {
-      const r = await fetch('/api/ble/scan', { method: 'POST' });
+      const r = await apiFetch('/api/ble/scan', { method: 'POST' }, 5000);
       const d = await r.json().catch(() => ({}));
       if (!r.ok && d && d.err && d.err !== 'already running') {
         $('ble-status').textContent = t('ble.fail') + d.err;
@@ -488,7 +530,7 @@
   });
   $('btn-ble-stop').addEventListener('click', async () => {
     $('btn-ble-stop').disabled = true;
-    try { await fetch('/api/ble/stop', { method: 'POST' }); } catch (e) {}
+    try { await apiFetch('/api/ble/stop', { method: 'POST' }, 5000); } catch (e) {}
     $('btn-ble-stop').disabled = false;
     setTimeout(pollBle, 250);
   });
@@ -646,9 +688,12 @@
     }
   }
 
+  let atkPolling = false;
   async function pollAttack() {
+    if (atkPolling) return;
+    atkPolling = true;
     try {
-      const r = await fetch('/api/attack/status', { cache: 'no-store' });
+      const r = await apiFetch('/api/attack/status');
       if (!r.ok) throw new Error('http');
       atkData = await r.json();
       atkOffline = false;
@@ -656,13 +701,15 @@
     } catch (e) {
       atkOffline = true;
       renderAttack();
+    } finally {
+      atkPolling = false;
     }
   }
 
   async function atkPost(path, params) {
     const body = new URLSearchParams(params).toString();
     try {
-      const r = await fetch(path, {
+      const r = await apiFetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body
@@ -782,7 +829,7 @@
 
   async function loadSettings() {
     try {
-      const r = await fetch('/api/settings', { cache: 'no-store' });
+      const r = await apiFetch('/api/settings', null, 4000);
       const s = await r.json();
       fillForm(s);
       const newLang = I18N[s.ui_lang] ? s.ui_lang : 'zh';
@@ -830,11 +877,11 @@
     form.scan_max_ms.setCustomValidity('');
     $('set-status').textContent = t('set.saving');
     try {
-      const r = await fetch('/api/settings', {
+      const r = await apiFetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: buildFormBody()
-      });
+      }, 8000);
       const d = await r.json();
       if (d.ok) {
         const newLang = form.ui_lang.value;
@@ -863,7 +910,7 @@
     if (!confirm(t('set.reset.confirm'))) return;
     $('set-status').textContent = t('set.saving');
     try {
-      const r = await fetch('/api/settings/reset', { method: 'POST' });
+      const r = await apiFetch('/api/settings/reset', { method: 'POST' }, 5000);
       const d = await r.json();
       if (d.ok) {
         await loadSettings();
@@ -886,7 +933,7 @@
   /* ================= 关于 ================= */
   async function loadInfo() {
     try {
-      const r = await fetch('/api/info', { cache: 'no-store' });
+      const r = await apiFetch('/api/info', null, 4000);
       infoData = await r.json();
       renderInfo();
     } catch (e) {
@@ -921,6 +968,13 @@
   }
 
   /* ================= 启动 ================= */
+  window.addEventListener('online', () => {
+    if (tab === 'scan') pollWifi();
+    else if (tab === 'ble') pollBle();
+    else if (tab === 'attack') pollAttack();
+    else if (tab === 'settings') loadSettings();
+    pollSys();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       pollSys();

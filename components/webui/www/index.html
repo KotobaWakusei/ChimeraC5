@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.8.0">
+<link rel="stylesheet" href="/style.css?v=0.8.1">
 </head>
 <body>
 <header id="topbar">
@@ -367,6 +367,12 @@
           <label class="blk"><span data-i18n="set.ble_spam_ms">BLE 刷屏广播间隔（ms，10–1000）</span>
             <input name="ble_spam_ms" type="number" min="10" max="1000" step="10" required>
           </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend data-i18n="set.group.led">板载 LED 状态灯</legend>
+        <div class="grid">
           <label class="blk"><span data-i18n="set.led_bright">板载 LED 亮度（0–100%，保存后立即生效）</span>
             <input name="led_bright" type="number" min="0" max="100" step="1" required>
           </label>
@@ -411,6 +417,6 @@
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.8.0"></script>
+<script src="/app.js?v=0.8.1"></script>
 </body>
 </html>

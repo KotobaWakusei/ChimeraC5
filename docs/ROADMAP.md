@@ -79,3 +79,4 @@
 - GitHub Actions 构建矩阵 + Web Flasher + `merged.bin`
 
 **验收**：新增一块板子只需加一个 `boards/<id>.json` + 配置，CI 自动出固件。
+- [x] v0.8.1 重连修复：前端请求超时+防并发、断线恢复自动刷新并提示「已重新连接」、`online` 事件重拉；设置页 LED 亮度独立分组

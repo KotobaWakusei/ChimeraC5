@@ -100,3 +100,10 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 构建速度提示：IDF / 工具链放在 `/home/user`（hpvs_fs 虚拟盘）时单个 cc1 大量时间耗在 FUSE 等待（`request_wait_answer`），约 13 obj/min；复制到 `/tmp`（overlay 本地盘）后全量 1259 步约 2.5 分钟。
 - v0.8.0 新增：`ble.spam` mode 5/6；`ble.ibeacon` / `ble.eddystone` / `ble.connectflood` / `ble.drop`（`components/mod_ble_extra`）；WebUI 攻击页 BLE 4 张新卡片 + 参数折叠「高级选项」一键启动；桌面软件 1.5.0 对应卡片；`CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y`。
 - **未上板验证**：v0.6.0–v0.8.0 固件仅通过编译与静态检查，LED / 新攻击工具均未在真实 ESP32-C5 上实测。
+
+## v0.8.1-reconnect-fix 构建记录（2026-12-30）
+
+- 修复：WebUI 断线重连后仍显示「热点切换中」——前端 fetch 加 AbortController 超时 + 轮询防并发，恢复后强制刷新当前页并显示「已重新连接，已刷新数据」；蓝牙页同样处理；增加 `online` 事件监听；顶栏 sysinfo 恢复后触发当前页刷新。
+- 设置页新增独立「板载 LED 状态灯」分组（亮度 `led_bright` 0–100，保存即生效）。
+- 产物：`chimera-c5.bin` 1,571,888 B sha256 `0f707078932aabbb7b3a94c3683344e15d2cc43ca51dd5daec5dceb0bc84c473`；`merged-chimera-c5.bin` 1,637,424 B sha256 `df9bfbcbc0bc05d99b046f8cda8ca09ddea661b157bcfac5244c6a4ae9a48639`。
+- 桌面端无改动（仍为 1.5.0），固件为唯一变更。
