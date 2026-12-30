@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁，v0.11.1）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描，v0.12.0）
 
-> 适用版本：`0.11.1-c5tx`（commit 见仓库 main 分支）
+> 适用版本：`0.12.0-buttons`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -396,6 +396,42 @@ idf.py build
 - **Evil Portal**（v0.10.0 实测，v0.11 未改该模块）：`run evilportal --authorized` → running，`stop evilportal` → done 且日志 `evil portal stopped, AP restored`。
 - **桌面软件 1.6.1**：识别 `task.state:"error"`（BLE 初始化失败）并清除运行标记、显示「出错（驱动拒绝或初始化失败）」。CI `desktop-builds` run `52788431899`（commit `35f4362`）Windows/Linux 均构建成功。
 - **CI 构建**：v0.11.0 run `52788431920`（commit `35f4362`，artifact `18257336603`；app 1,585,552 B / merged 1,651,088 B）与 v0.11.1 run `52789582507`（commit `146e068`，artifact `18257326637`；app 1,585,664 B / merged 1,651,200 B）均 success，无编译警告。
+
+### 4.4.6 v0.12.0 按键与开机自动扫描（`0.12.0-buttons`）
+
+**实机确认的按键（COM5 上板 GPIO 探测结果）**
+
+- 可编程按键只有 **BOOT：GPIO28，低电平有效**（按下拉低；固件 40ms 消抖，按下沿触发一次）。
+- 另一个实物按键是 **RESET（接 CHIP_EN）**：按下会让 USB 串口重新枚举并重启，**不能**作为普通按键，也不能用来开关信标。
+
+**BOOT 按键：开/关不限时 Beacon 假 Wi-Fi**
+
+- 按一下：若 `wifi.beacon` 没在运行 → 开**不限时**（`secs=0`）Beacon 泛洪（随机 SSID 模式，间隔取 `beacon_interval_ms`）；再按一下 → 停掉正在运行的 `wifi.beacon`（无论从哪里启动）。
+- 信道：优先取「最近一次 Wi-Fi 扫描中信号最强的 2.4GHz AP」的信道（排除本机 SoftAP）；没有可用扫描结果时用设置 `ap_channel`。
+- 若开机自动扫描还占着射频，按键会先停掉 `wifi.scan` / `ble.scan`，等射频释放后开信标（最多等 1.5s）；若被其他任务占用则启动失败并在串口报错（`EVT:button.beacon` 的 `err` 字段）。
+- 串口事件：`EVT:buttons.ready`、`EVT:button.press:{"gpio":28}`、`EVT:button.beacon:{"state":"start|stopping","ch":N,"err":"ESP_OK"}`。
+- 实测：按下 BOOT → `EVT:button.beacon:{"state":"start","ch":1,"err":"ESP_OK"}`，`beacon.stat sent=21/42`（1s/2s，failed=0）；约 6s 后再按 → `stopping` → `sent=123` → `EVT:task.state:{"tool":"wifi.beacon","state":"cancelled"}`。
+
+**开机自动扫描 Wi-Fi + 蓝牙**
+
+- 新设置 **`boot_scan`**（0/1，默认 **1**）：开机约 1.8s（等 WebUI/SoftAP 稳定）后自动先跑 `wifi.scan`（2.4G+5G），结束后再自动开始 `ble.scan`（时长取 `ble_scan_sec`）。两者由射频锁串行。
+- 关闭方法：WebUI「设置 → 开机与按键」取消勾选并保存（**重启后生效**）；或串口 `set boot_scan 0` / `get boot_scan`；或 `POST /api/settings` 带 `boot_scan=0`。
+- 串口事件：`EVT:bootscan:{"state":"start|wifi_done|ble_started|done|disabled|skip|wifi_err|wifi_timeout|aborted",...}`。
+- 实测：默认值下自动扫到 57 个 Wi-Fi AP（`aps` 计数）并成功启动/完成 BLE 扫描；`set boot_scan 0` + `reboot` 后只打印 `EVT:bootscan:{"state":"disabled"}` 且不启动扫描；测试后已恢复 `get boot_scan` = 1。
+- 注意：开机扫描会切 5GHz，WebUI 热点会短暂断开几秒（同手动扫描）；若重启后马上按 BOOT，会按上面的规则停掉扫描并开信标。
+
+**设置/接口/文档**
+
+- WebUI 设置页新增「开机与按键」分组（复选框 `boot_scan` + BOOT 按键说明；i18n zh/en/ja）；`/api/settings` JSON 新增 `"boot_scan":0|1`；CLI `get/set boot_scan`；设置存 NVS 键 `boot_scan`。
+- 目前本板只有 1 个可编程按键，所以没有“第二个按钮”可选；BOOT 专用于信标开关，扫描改为开机自动执行（正符合本轮要求）。
+- 未在浏览器里目检新的设置分组（需 PC/手机连热点后确认一次）；BOOT 在自动扫描进行中打断扫描再开信标的路径未专门实测（代码已处理）。
+
+**同时包含的 v0.11.2/v0.11.3 结果**
+
+- v0.11.2（commit `7b76a54`，CI run `52790842456` success）试验 Authflood 的随机客户端 MAC 池：`pool=1/4/8/16/32/64` 实测 2s 终值 `sent=77/71/78/76/72/76`、`failed=323/329/322/324/328/324`（默认 72/328）→ **与 SA 池大小无关，已回退**为每帧独立随机 MAC。
+- v0.11.3（commit `4e59fed`，CI run `52791785439` success）Authflood `ESP_ERR_NO_MEM` 时停止本轮并按 20→40→80→160→200ms 指数退避：v0.12.0 实测 2s `sent=62, failed=57`（对比 v0.11.1 的 63/337），成功帧数不变、白失败尝试大幅减少。
+- v0.11.4（commit `c49b78c`，CI run `52793104587` success）为临时 `btnprobe` 固件，完成 GPIO28 探测后已由 v0.12.0 的真实按键实现替换。
+- v0.12.0（commit `57e0cae`，CI run `52795083244` success，artifact `18258833397`）：`chimera-c5.bin` 1,594,192 B（sha256 `02e0f3d74504546cb04d826881ba63b0b993cebe6261096092da6be2b5bc0351`）；`merged-chimera-c5.bin` 1,659,728 B（sha256 `b125727b265c9366f2f26ab7893587d437bb925114a2a8c6afbc368479940594`）。已刷入 COM5 实测通过。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

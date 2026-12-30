@@ -220,3 +220,45 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - Authflood 的 NO_MEM：尝试 `ESP_ERR_NO_MEM` 时短暂退避（1–3ms）/降低 burst 或重试单帧，看成功数能否提高；然后找第二台授权 AP（不要用邻居网络）做真实对端验证。
 - 上板复测 v0.10.0 的 Evil Portal 修复（v0.11.x 代码未改该模块）；尝试把 PC 临时连接到 `ChimeraC5-1EE4` 验证 WebUI `/api/attack/status` 新计数与页面。
 - 实机已确认：Beacon/Probe/BLE 发送计数与节拍正常；`ble.drop` 只统计到一次成功连接（周边 BLE 设备），未验证对端真的断链。
+
+## v0.11.2–v0.12.0 实机迭代 + BOOT 按键/开机自动扫描（2026-12-31 凌晨，COM5）
+
+### 版本与 CI
+
+| 版本（commit） | CI firmware-builds | 内容 / 实机结果 |
+|---|---|---|
+| v0.11.2-c5tx（`7b76a54`） | run `52790842456` success | Authflood SA 池试验：每颗新启动随机 2s，`pool=1/4/8/16/32/64` → sent `77/71/78/76/72/76`、failed `323/329/322/324/328/324`（default 72/328）；池大小无效，已回退 |
+| v0.11.3-c5tx（`4e59fed`） | run `52791785439` success | Authflood NO_MEM 退避：命中 NO_MEM 立即结束本轮；整轮 0 成功时 20→40→80→160→200ms 退避，成功清零。实测 v0.12.0 上 2s：`sent=62, failed=57`（v0.11.1 为 63/337）；成功帧数不变，白失败大减 |
+| v0.11.4-btnprobe（`c49b78c`） | run `52793104587` success（artifact `18257069974`） | 临时 GPIO 探测固件（300s 轮询 0-12,15?,23-26,28 的候选脚）。固定后已从代码移除 |
+| **v0.12.0-buttons（`57e0cae`）** | run `52795083244` success，artifact `18258833397` | 当前已刷固件：BOOT 按键开关不限时 Beacon；开机自动扫描 WiFi+BLE（`boot_scan` 可关）；含 v0.11.3 退避。`chimera-c5.bin` 1,594,192 B sha256 `02e0f3d74504546cb04d826881ba63b0b993cebe6261096092da6be2b5bc0351`；`merged` 1,659,728 B sha256 `b125727b265c9366f2f26ab7893587d437bb925114a2a8c6afbc368479940594` |
+
+### 按键探测结论（实测）
+
+- 探测固件（v0.11.4-btnprobe）基线：候选 18 个脚全为 1（内部上拉）。
+- 第一次按用户所说“第一个/第二个按钮”：串口只记录到 COM5 消失→重新枚举→`ESP-ROM` 重启，无 GPIO 变化 → 说明其中一个是 **RESET（CHIP_EN）**。
+- 让用户只按“不重启的另一个按钮”3 下：`BTNPROBE change pin=28 level=0` → 200ms 左右后 `level=1`，连续 3 次 → **BOOT = GPIO28，低电平有效**。
+- 因此本板只有 1 个可编程按键；用户确认调整为：**BOOT 只负责开关信标，扫描改成开机自动执行**。
+
+### v0.12.0 功能（已刷入 COM5 并实测）
+
+- `components/chimera_buttons/`（新）：`chimera_buttons_start()` → 创建按键任务（GPIO28 输入上拉、10ms 轮询、40ms 消抖、按下沿触发）和开机扫描任务。
+  - 按键：若 `wifi.beacon` 在运行 → `mod_beacon_stop()`；否则读设置 `ap_channel`、检查上次扫描中信号最强 2.4GHz AP（排除本机 AP MAC）→ 用其信道（无则 `ap_channel`），`mod_beacon_configure(ch, 0, beacon_interval_ms, 0)` → `wifi.beacon->run()`（即 secs=0 不限时）。若 `wifi.scan`/`ble.scan` 正在占射频，先 stop 它们并等释放（≤1.5s）。其它 owner 占用则 run 返回 busy 并打印。
+  - 开机扫描：设置 `boot_scan=1`（默认）时延迟 1.8s → `wifi.scan->run()` → 等 `mod_scan_is_running()` 结束（≤45s）→ 等射频释放（≤2.5s）→ `ble.scan->run()`（最多重试 10 次 200ms）。期间若 owner 被按键改成 `wifi.beacon` 则 `aborted` 不启动 BLE。
+  - 事件：`EVT:buttons.ready:{"boot_scan":N,"gpio":28}`、`EVT:button.press:{"gpio":28}`、`EVT:button.beacon:{"state":"start|stopping","ch":N,"err":"..."}`、`EVT:bootscan:{"state":"start|wifi_done|ble_started|done|disabled|skip|wifi_err|wifi_timeout|aborted"}`。
+- 设置 `boot_scan`（NVS 键 `boot_scan`，默认 1）：`chimera_settings_t.boot_scan`、load/save/sanitize；CLI `get/set boot_scan`；`/api/settings` JSON 字段+POST 校验；WebUI 设置页「开机与按键」复选框（zh/en/ja i18n）。重启后生效。
+- 版本：`0.12.0-buttons`；WebUI 缓存串 `?v=0.12.0`。桌面软件未改（仍 1.6.1，不显示新的 boot_scan 设置/按键说明）。
+
+### v0.12.0 实机验证（ESP32-C5 rev v1.2，COM5）
+
+- 刷入 CI artifact 后开串口（会复位）：`ChimeraC5 v0.12.0-buttons`；`EVT:buttons.ready:{"gpio":28,"action":"beacon_toggle"}` 与 `{"boot_scan":1,"gpio":28}`。
+- 开机自动扫描：`EVT:bootscan start` → `wifi.scan.band 2.4g count=52`、`5g count=13` → `EVT:task.state wifi.scan done` → `bootscan wifi_done aps=65` → `bootscan ble_started err=ESP_OK` → 约 8s 后 `EVT:task.state ble.scan done`。另一轮为 57 个 AP；总耗时约 21s（WiFi 扫描约 10s + BLE 8s）。
+- BOOT 按键（用户实际按）：`EVT:button.press:{"gpio":28}` → `EVT:button.beacon:{"state":"start","ch":1,"err":"ESP_OK"}`（ch1 为上次扫描最强 2.4G AP 信道）→ `beacon.stat sent=21`（1s）、`42`（2s）→ 约 6s 后再按 → `button.beacon:{"state":"stopping"}` → `beacon.stat sent=123` → `EVT:task.state:{"tool":"wifi.beacon","state":"cancelled"}`。期间未重启。
+- `boot_scan` 关闭：串口 `set boot_scan 0` → `get boot_scan`=0 → `reboot`：只出现 `EVT:bootscan:{"state":"disabled"}` 与 `EVT:buttons.ready:{"boot_scan":0,...}`，没有 wifi/ble 扫描事件。测试后 `set boot_scan 1`，`get boot_scan`=1（已恢复）。
+- Authflood v0.11.3 退避在同版固件上验证：等自动扫描完成后 `run wifi.authflood ac:a2:6a:24:1e:e5 6 2.4g 2 --authorized` → `EVT:authflood.stat:{"sent":46,"failed":28}`（1s）→ `{"sent":62,"failed":57}`（终值），耗时 2.00s；对比 v0.11.1 的 63/337 失败大减。
+
+### 未验证 / 待办（本轮）
+
+- **未在浏览器里验证 WebUI 设置页的新「开机与按键」分组**（固件页面已内嵌，i18n 已加；需要对端连热点目检表单提交/回读）。
+- 未专门实测“自动扫描进行中按 BOOT 打断扫描再开信标”的路径（代码已处理 stop+等待）；`boot_scan` 改动的“保存即生效”未做（文档说明重启生效）。
+- 桌面软件 1.6.1 的设置页还没有 `boot_scan` 字段/按键说明（它只更新固定字段，忽略新增 JSON 字段不会坏）。
+- 上轮遗留：Authflood 真实对端验证、WebUI `/api/attack/status` 页面实测、Evil Portal 新修复复测。
