@@ -3,7 +3,8 @@
 #include <string.h>
 #include "esp_err.h"
 
-#define CHIMERA_MAX_TOOLS 16
+/* 必须 >= main/chimera_main.c 里注册的工具总数（v0.9.0 为 17 个，留出余量） */
+#define CHIMERA_MAX_TOOLS 32
 
 static const chimera_tool_t *s_tools[CHIMERA_MAX_TOOLS];
 static int s_count = 0;
