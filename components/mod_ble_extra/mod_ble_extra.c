@@ -262,9 +262,17 @@ static void drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
              */
             int64_t deadline_us = esp_timer_get_time() + 3000000LL;
             while (!s_drop_conn_done && !s_cancel && esp_timer_get_time() < deadline_us) {
+                if (end_us != 0 && esp_timer_get_time() >= end_us) {
+                    break;
+                }
                 vTaskDelay(pdMS_TO_TICKS(10));
             }
             if (s_cancel) {
+                break;
+            }
+            /* 运行时长已到：取消仍在进行的连接过程，别让 2.5s connect 超时把 2s 的任务拖到 ~4s */
+            if (!s_drop_conn_done && end_us != 0 && esp_timer_get_time() >= end_us) {
+                (void)ble_gap_conn_cancel();
                 break;
             }
             if (!s_drop_conn_done) {

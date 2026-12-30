@@ -2,15 +2,24 @@
 """Build-time enabler for 802.11 Deauth TX on ESP32-C5 (authorized lab use).
 
 ESP-IDF v5.5.4 ships components/esp_wifi/lib/esp32c5/libnet80211.a with a
-raw-frame sanity check that accepts the Action subtype (0xD0) but rejects
-Deauthentication (0xC0) passed to esp_wifi_80211_tx():
+raw-frame sanity check that accepts only Beacon, Probe Request/Response and
+Action (0xD0) management subtypes; Deauthentication (0xC0) and Open System
+Authentication (0xB0) are rejected when passed to esp_wifi_80211_tx():
 
     E (1385) wifi:unsupport frame type: 0c0
     esp_wifi_80211_tx() -> ESP_ERR_INVALID_ARG
 
-The check is one instruction immediate in the Wi-Fi library.  Changing the
-immediate from 0x0d to 0x0c makes the check accept 0xC0 instead of 0xD0,
-which is the minimal one-byte change used by community C5 deauther builds.
+The check in ieee80211_raw_frame_sanity_check() is:
+    addi a3, zero, 0xD0     ; "li a3, 0xD0"
+    beq  a5, a3, allow      ; if subtype == Action -> accept
+
+This script applies the equivalent of two tiny instruction edits:
+    addi a3, zero, 0xB0     ; threshold = 0xB0 (Auth)
+    bgeu a5, a3, allow      ; accept mgmt subtypes 0xB0..0xF0
+which enables Deauth (0xC0), Auth (0xB0), Action (0xD0) and Action-No-Ack
+(0xE0) while leaving Beacon (0x80) and Probe Request/Response (0x40/0x50)
+checks untouched.  The community one-byte variant changes 0xD0 to 0xC0
+(Deauth only); this variant also enables Auth-flood.
 
 This script patches the *local* SDK library at build time (nothing patched is
 stored in this repository or downloaded).  It is intentionally opt-in: run it
@@ -34,9 +43,9 @@ import shutil
 import sys
 from pathlib import Path
 
-# ...9306000d638cd702b7060000 in the v5.5.4 esp32c5 libnet80211.a
-PATTERN = bytes.fromhex("046300d6049306000d638cd702b7060000")
-PATCHED = bytes.fromhex("046300d6049306000c638cd702b7060000")
+# li a3,0xd0; beq a5,a3,allow  ->  li a3,0xb0; bgeu a5,a3,allow
+PATTERN = bytes.fromhex("9306000d638cd702b7060000")
+PATCHED = bytes.fromhex("9306000b63fcd702b7060000")
 
 
 def default_lib() -> Path:
