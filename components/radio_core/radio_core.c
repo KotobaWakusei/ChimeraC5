@@ -189,17 +189,23 @@ esp_err_t radio_core_start_ap(const char *ssid, const char *password, uint8_t ch
         return err;
     }
 
-    err = esp_wifi_set_config(WIFI_IF_AP, &ap_cfg);
-    if (err != ESP_OK) {
-        return err;
-    }
-
-    /* SoftAP 工作在 2.4G：扫描工具切到 5G 前会先扫 2.4G，扫完也必须切回 2.4G（见 mod_scan.c） */
+    /*
+     * 必须先切回 2.4G 再下发 AP 配置：如果当前是 5G-only（例如刚做完 5G 扫描），
+     * 带 2.4G 信道的 esp_wifi_set_config(WIFI_IF_AP) 会被驱动拒绝并打印
+     * "Channel number 6 (2G) is not supported in current band mode (5G_only)"。
+     * 旧顺序（set_config 在切 band 之前）会让 wifi.scan 结束后的热点恢复失败：
+     * AP 配置没写进去、band 也还停在 5G（实测于 v0.9.0）。
+     */
     if (s_band != RADIO_BAND_2G) {
         err = radio_core_set_band(RADIO_BAND_2G);
         if (err != ESP_OK) {
             return err;
         }
+    }
+
+    err = esp_wifi_set_config(WIFI_IF_AP, &ap_cfg);
+    if (err != ESP_OK) {
+        return err;
     }
 
     err = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
