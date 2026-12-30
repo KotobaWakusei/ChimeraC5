@@ -258,7 +258,7 @@ static void drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
                 break;
             }
             if (!s_drop_conn_done) {
-                (void)ble_gap_connect_cancel();
+                (void)ble_gap_conn_cancel();
                 portENTER_CRITICAL(&s_lock);
                 s_st[MOD_BLE_EXTRA_DROP].errors++;
                 portEXIT_CRITICAL(&s_lock);

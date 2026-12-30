@@ -161,7 +161,7 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 | `components/mod_probeflood/mod_probeflood.c` | 同上（本地统计每秒 + 退出时 flush；无 `last_err` 字段保持不变） |
 | `components/mod_beacon/mod_beacon.c` | 24 槽位伪 AP 池 + `slot_seed_random/preset`：每个伪 AP 固定 BSSID/SSID 连发 16 帧（`BEACON_SLOT_TTL`）后再换身份；预设模式 24 个预设各自固定 BSSID（与旧实现同一算法 `h=(idx+1)*2654435761u`），槽位换种子后仍复用同一预设；其余节拍/统计/生命周期同 deauth |
 | `components/mod_ble_spam/mod_ble_spam.c` | `sent/errors` 计数加锁；退出/失败路径先清本任务状态再释放 busy；启动锁内二次检查；失败时补发 `EVT:task.state:...state:"error"` |
-| `components/mod_ble_extra/mod_ble_extra.c` | `wait_flag()` 5ms 轮询等 GAP 回调；connectflood：terminate 后等 DISCONNECT 回调（500ms 上限）再继续；drop：等待 CONNECT 结论（3s，超时 `ble_gap_connect_cancel()`），用 `s_drop_conn_active` 判断连接（修复 `conn_handle==0` 不断开），断开后等 500ms 内 DISCONNECT；`sent/events` 只在成功连上时自增、失败计 `errors`；所有模式退出顺序修正 + 锁内 busy 设置 |
+| `components/mod_ble_extra/mod_ble_extra.c` | `wait_flag()` 5ms 轮询等 GAP 回调；connectflood：terminate 后等 DISCONNECT 回调（500ms 上限）再继续；drop：等待 CONNECT 结论（3s，超时 `ble_gap_conn_cancel()`），用 `s_drop_conn_active` 判断连接（修复 `conn_handle==0` 不断开），断开后等 500ms 内 DISCONNECT；`sent/events` 只在成功连上时自增、失败计 `errors`；所有模式退出顺序修正 + 锁内 busy 设置 |
 | `components/mod_evilportal/mod_evilportal.c` | 切 2.4G + 写 AP 配置后显式 `radio_core_set_channel(p.ap.channel)`；stop / 启动失败 / DNS socket·bind 失败统一 `radio_core_restore_default_ap()`；DNS 失败输出 error 事件；`dns_queries` / `http_hits` / 凭据读取加锁 |
 | `components/chimera_core/include/chimera_version.h` | `0.10.0-attackopt` |
 | `components/webui/www/index.html` | CSS/JS 缓存串 `?v=0.10.0` |

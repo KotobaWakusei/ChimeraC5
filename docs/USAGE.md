@@ -349,7 +349,7 @@ run ble.drop [secs] --authorized` | `connectflood`（含 `events` 连接次数�
 - **Beacon 泛洪改为伪 AP 池**：旧实现每条 Beacon 都换随机 BSSID/SSID，同一伪 AP 只出现 1 帧，扫描端容易丢弃。现在 24 个槽位各自持有固定 BSSID/SSID，连续发 16 次后才换新身份（随机模式）；预设模式下 24 个预设各自固定 BSSID，换槽位后仍复用同一预设，持续可观测。总帧速仍由 `interval` 决定。
 - **BLE connectflood 状态机**：收到连接后 `ble_gap_terminate()`，轮询等 DISCONNECT 回调清掉 `s_conn_active`（最长 500ms）再继续；不再 terminate 后固定睡 30ms 就 `ble_gap_adv_start()` 抢跑。
 - **BLE drop 修复**：
-  - 发起连接后等待 CONNECT 回调给出成功/失败结论（最长 3s，超时 `ble_gap_connect_cancel()`），不再 150ms 后就重复 `ble_gap_connect()` 刷出 already 错误。
+  - 发起连接后等待 CONNECT 回调给出成功/失败结论（最长 3s，超时 `ble_gap_conn_cancel()`），不再 150ms 后就重复 `ble_gap_connect()` 刷出 already 错误。
   - 用 `s_drop_conn_active` 标志判断是否连上，不再用 `conn_handle != 0`；**`conn_handle = 0` 是合法句柄**，旧实现因此永远不断开第一个连接。
   - 断开后等 DISCONNECT 回调（最长 500ms）。`sent`/`events` 只在成功连上时自增，失败计入 `errors`。
 - **Evil Portal 健壮性**：切 2.4G 后显式 `radio_core_set_channel()` 把射频设到 AP 信道（否则可能停在默认信道 1）；stop / 启动失败 / DNS 任务 socket/bind 失败统一走 `radio_core_restore_default_ap()`，DNS 任务起不来时不会再把 `Free_WiFi` 开放热点留在空中；`dns_queries` / `http_hits` / 凭据读取加锁；DNS 失败输出 `EVT:task.state:{"tool":"evilportal","state":"error"}`。
