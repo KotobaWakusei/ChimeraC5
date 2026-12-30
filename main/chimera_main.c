@@ -1,6 +1,8 @@
 #include <stdio.h>
 
 #include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 
 #include "chimera_cmd.h"
@@ -65,11 +67,47 @@ void app_main(void)
     printf("\nChimeraC5 v%s (ESP32-C5)\n", CHIMERA_VERSION_FULL);
     printf("Legal: 仅限你拥有或已获书面授权的网络/设备；输入 help 查看命令。\n\n");
 
+    /*
+     * 串口 CLI。
+     * 注意：USB Serial/JTAG 控制台的 VFS 默认是「非阻塞读」，没有数据时 read() 返回
+     * -1/EWOULDBLOCK，fgets() 会立刻返回 NULL。原来 while (fgets(...) != NULL) 的写法会在
+     * 开机瞬间退出循环（日志里 "main_task: Returned from app_main()"），串口从此不响应任何命令。
+     * 这里改为逐字符轮询：EOF/错误时 clearerr + 短暂延时重试，自己拼行并回显、支持退格。
+     */
     char line[192];
-    while (fgets(line, sizeof(line), stdin) != NULL) {
-        if (line[0] == '\n' || line[0] == '\r') {
+    size_t len = 0;
+    int prev = 0;
+    for (;;) {
+        int c = fgetc(stdin);
+        if (c == EOF) {
+            clearerr(stdin);
+            vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
-        chimera_cmd_execute(line);
+        if (c == '\n' && prev == '\r') {   /* 吃掉 CRLF 的第二个字符 */
+            prev = c;
+            continue;
+        }
+        prev = c;
+        if (c == '\r' || c == '\n') {
+            putchar('\n');
+            if (len > 0) {
+                line[len] = '\0';
+                chimera_cmd_execute(line);
+                len = 0;
+            }
+            continue;
+        }
+        if (c == '\b' || c == 0x7f) {
+            if (len > 0) {
+                len--;
+                printf("\b \b");
+            }
+            continue;
+        }
+        if (c >= 0x20 && c < 0x7f && len + 1 < sizeof(line)) {
+            line[len++] = (char)c;
+            putchar(c);
+        }
     }
 }
