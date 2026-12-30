@@ -76,6 +76,8 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
+> 不想本地装 ESP-IDF：推送到 `main` 后 GitHub Actions `firmware-builds`（`.github/workflows/firmware.yml`）会自动用 `espressif/idf:v5.5.4` 构建并上传 artifact `chimera-c5-firmware`（`chimera-c5.bin` / `merged-chimera-c5.bin` / `sha256sums.txt`）。`merged-chimera-c5.bin` 已含 bootloader + 分区表 + app，可一键刷：`python -m esptool --chip esp32c5 -p <PORT> write_flash 0x0 merged-chimera-c5.bin`。
+
 启动后串口（USB Serial/JTAG，115200）应出现 `ChimeraC5 command bus ready.`，可输入：
 
 ```

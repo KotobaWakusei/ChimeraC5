@@ -277,7 +277,7 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 ```
 
 - 扫描出错时输出 `EVT:wifi.scan.error:{"band":"...","err":"..."}`。
-- 命令行在 `stdin` 上按行读取，一行最多 192 字节、最多 8 个 token。
+- 命令行在 `stdin` 上按行读取，一行最多 192 字节、最多 8 个 token；输入会回显，支持退格（Backspace/DEL）和 CRLF。USB Serial/JTAG 的 VFS 默认非阻塞读，固件用轮询方式读取（v0.9.0 实机修复：之前 `fgets()` 在开机瞬间返回 NULL 导致 CLI 直接退出）。
 - **板载 LED（v0.6.0 新增，GPIO27）**：`led` 命令查看状态（`led: mode=auto rgb=0,0,0 owner=... type=ws2812 gpio=27`）；`led auto` 自动状态灯（默认，上电即启用）、`led off` 熄灭、`led on` 白色常亮、`led <r> <g> <b>` 固定颜色（0–255）。手动模式重启后恢复 `auto`。
   - 自动灯效（按当前射频占用者 `chimera_radio_owner()`）：空闲 = 蓝色呼吸（3s 周期）/ 单色灯每 2s 短心跳；`wifi.scan` = 蓝色 2Hz 闪；`ble.scan` = 绿色 2Hz 闪；`monitor`（全帧监听 / eapol / detect.deauth）= 青色呼吸 / 1Hz；主动测试（`wifi.deauth` / `wifi.beacon` / `evilportal` / `ble.spam`）= 红色 4Hz 急闪 / 5Hz。
   - 开发板适配：默认按 **ESP32-C5-DevKitC-1** 的 WS2812 RGB 灯（RMT 驱动）；若用 **Seeed XIAO ESP32-C5**（GPIO27 单色黄灯，**低电平点亮**），把 `sdkconfig.defaults` 里的 `CONFIG_CHIMERA_LED_WS2812=y` 换成 `CONFIG_CHIMERA_LED_GPIO_SINGLE=y` 重新编译即可（或 `idf.py menuconfig → ChimeraC5 LED`）。亮度用 `CONFIG_CHIMERA_LED_BRIGHTNESS`（默认 35，0–100）。

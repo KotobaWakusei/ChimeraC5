@@ -115,3 +115,33 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - WebUI 扫描页新增频谱柱状图卡片；攻击页 BLE 分类新增 BLE 广播阻塞卡片；桌面软件 1.6.0 新增对应卡片与标签。
 - 产物：`chimera-c5.bin` 1,579,936 B sha256 `56cc2f1c5d23a33d8072da4a5f48e30759be648c9f582812bcc8e71061e4b9b0`；`merged-chimera-c5.bin` 1,645,472 B sha256 `28ecdc49effa97b66cc407d4eb98868dba1aeaaf7759c270041fb3849224caff`。
 - 未移植（C5 单板硬件不支持）：Sub-GHz / IR / RFID-NFC / GPS / nRF24 128 信道频谱与硬件干扰 / Zigbee ProtoKill / BLE HID Rubber Ducky / GATT Explorer / WPS·ARP·Karma。
+
+## v0.9.0 实机验证与修复（2026-12-30，ESP32-C5 rev v1.2，USB Serial/JTAG）
+
+首次真正上板（之前只验证到编译通过），用串口日志定位并修复了 3 个只有上板才会暴露的问题：
+
+1. **开机 boot loop（commit `38bc524`）**：串口反复 `rst:0xc (SW_CPU)`，panic 为
+   `ESP_ERROR_CHECK failed: esp_err_t 0x101 (ESP_ERR_NO_MEM) ... chimera_tool_register(&chimera_tool_wifi_spectrum)`。
+   原因：`CHIMERA_MAX_TOOLS` 只有 16，而 v0.9.0 共注册 17 个工具，第 17 个 `wifi.spectrum` 返回 `ESP_ERR_NO_MEM`，`ESP_ERROR_CHECK` 直接 abort。
+   修复：`components/chimera_core/tool_registry.c` 的 `CHIMERA_MAX_TOOLS` 16 → 32。
+2. **串口 CLI 开机即退出（commit `655a484`）**：日志出现 `main_task: Returned from app_main()`，之后串口不响应任何命令。
+   原因：USB Serial/JTAG 控制台的 VFS 默认是非阻塞读，没数据时 `read()` 返回 -1/EWOULDBLOCK，`fgets()` 立刻返回 NULL，原来的 `while (fgets(...) != NULL)` 循环在开机瞬间退出。
+   修复：`main/chimera_main.c` 改为 `fgetc(stdin)` 轮询 + `clearerr(stdin)` + 10 ms `vTaskDelay` 重试，自己拼行，带输入回显、退格（`\b`/`0x7f`）和 CRLF 处理。
+3. **`wifi.scan` 后 SoftAP 失效（commit `6d49481`）**：扫描结束日志出现
+   `E wifi:Channel number 6 (2G) is not supported in current band mode (5G_only)`，之后热点消失。
+   原因：`radio_core_start_ap()` 先 `esp_wifi_set_config(WIFI_IF_AP, ...)`（2.4G 信道）再切 band；5G 扫描后 band 仍是 5G-only，`set_config` 被拒并提前 return，band 没切回 2.4G。
+   修复：`components/radio_core/radio_core.c` 调整顺序——先 `radio_core_set_band(RADIO_BAND_2G)`，再 `esp_wifi_set_config`、`esp_wifi_set_channel`。
+
+**新增 CI**：`.github/workflows/firmware.yml`（`firmware-builds`）——push 到 main 且改动 `main/**`、`components/**`、`CMakeLists.txt`、`sdkconfig.defaults`、`partitions.csv` 或该 workflow 时，在 `espressif/idf:v5.5.4` 容器里 `idf.py set-target esp32c5 && idf.py build`，合并 `merged-chimera-c5.bin` 并上传 artifact `chimera-c5-firmware`（`chimera-c5.bin` / `merged-chimera-c5.bin` / `sha256sums.txt`）。全流程约 3 分钟。
+
+**实机验证通过项（串口 CLI，COM5 / USB Serial/JTAG，115200）**：
+
+- `help` / `tools`（17 个工具分组列出）/ `info`（`ver=0.9.0-allinone`、`heap≈124 KB`）/ `get` / `set` / `reset` / `reboot`；
+- NVS 持久化：`set ble_scan_sec 6` → `reboot` → `get ble_scan_sec` 仍为 6；`reset` 后恢复 8；
+- `run wifi.scan`：2.4G 53 个 AP + 5G 16 个 AP，输出 `EVT:wifi.scan.band/ap` 与 `EVT:task.state:done`，WPA3 识别正常（`"wpa3":true`），结束日志 `wifi set band mode, new band mode 1, old band mode 2` + DHCP server 重新启动，热点 `ChimeraC5-1EE4` 恢复广播；
+- `run ble.scan`：NimBLE 被动扫描，输出 `EVT:ble.scan.dev` 与 `EVT:task.state:done`；
+- `run wifi.spectrum 5`：输出 5 次 `EVT:wifi.spectrum:{"bins":[13 个值]}` 与 `EVT:task.state:done`；
+- `run wifi.monitor 6` → `status wifi.monitor` 为 running → `stop wifi.monitor` → `EVT:task.state:{"tool":"wifi.monitor","state":"cancelled"}`，热点仍正常广播。
+- 更早的 v0.9.0 原始构建（`28ecdc49…`）在修复前也确认过 AP 以 **WPA3-Personal (H2E/SAE, CCMP, 2.4G 信道 6)** 广播且可被 Windows 11 以 SAE 关联成功。
+
+**实测注意**：用 pyserial 打开 USB Serial/JTAG 的 COM 口时，DTR/RTS 默认电平会让芯片复位（每次连接后 `info` 的 `up` 重新计时），属正常现象，不是固件崩溃；要保留现场日志请在打开端口后再复位/或使用不拉 DTR/RTS 的串口工具。
