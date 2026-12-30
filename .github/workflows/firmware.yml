@@ -1,0 +1,53 @@
+name: firmware-builds
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "main/**"
+      - "components/**"
+      - "CMakeLists.txt"
+      - "sdkconfig.defaults"
+      - "partitions.csv"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+jobs:
+  esp32c5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: espressif/idf:v5.5.4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build firmware (ESP32-C5)
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py set-target esp32c5
+          idf.py build
+      - name: Merge flash image and checksums
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          cd build
+          python -m esptool --chip esp32c5 merge_bin -o merged-chimera-c5.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 8MB \
+            0x2000 bootloader/bootloader.bin \
+            0x8000 partition_table/partition-table.bin \
+            0xd000 ota_data_initial.bin \
+            0x10000 chimera-c5.bin
+          sha256sum chimera-c5.bin merged-chimera-c5.bin > sha256sums.txt
+          cat sha256sums.txt
+          ls -l chimera-c5.bin merged-chimera-c5.bin
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chimera-c5-firmware
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            build/chimera-c5.bin
+            build/merged-chimera-c5.bin
+            build/sha256sums.txt
