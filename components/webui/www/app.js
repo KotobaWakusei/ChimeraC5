@@ -330,6 +330,8 @@
   }
 
   let sysWasOffline = false;
+  /* 温度 pill 的告警色跟随可配置热阈值（设置加载前用默认 80/90） */
+  let tempThrC = 80, tempStpC = 90;
   async function pollSys() {
     try {
       const r = await apiFetch('/api/sysinfo');
@@ -343,7 +345,7 @@
         if (d.temp_ok) {
           tv.textContent = d.temp_c + '°C';
           const tc = Number(d.temp_c);
-          tv.style.color = tc >= 80 ? '#ff6b6b' : (tc >= 65 ? '#ffb347' : '');
+          tv.style.color = tc >= tempStpC ? '#ff6b6b' : (tc >= tempThrC ? '#ffb347' : '');
         } else {
           tv.textContent = 'N/A';
           tv.style.color = '';
@@ -917,6 +919,8 @@
     if (form.boot_scan) form.boot_scan.checked = !(s.boot_scan === 0 || s.boot_scan === '0');
     if (form.thr_c) form.thr_c.value = (s.thr_c === 0 || s.thr_c) ? s.thr_c : 80;
     if (form.stp_c) form.stp_c.value = (s.stp_c === 0 || s.stp_c) ? s.stp_c : 90;
+    tempThrC = Number(s.thr_c) || 80;
+    tempStpC = Number(s.stp_c) || 90;
   }
 
   async function loadSettings() {

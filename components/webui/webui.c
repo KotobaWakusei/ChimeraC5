@@ -776,7 +776,7 @@ static esp_err_t attack_start_post(httpd_req_t *req)
         if (form_get(body, "ch", val, sizeof(val))) ch = strtol(val, NULL, 10);
         if (form_get(body, "band", val, sizeof(val))) band = strtol(val, NULL, 10);
         if (form_get(body, "secs", val, sizeof(val))) secs = strtol(val, NULL, 10);
-        if (!radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch) || ch < 1) {
+        if (ch < 1 || ch > 177 || !radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch)) {
             return reply_bad(req, "ch/band");
         }
         if (secs < 0 || secs > 3600) {
@@ -842,7 +842,7 @@ static esp_err_t attack_start_post(httpd_req_t *req)
         if (form_get(body, "ch", val, sizeof(val))) ch = strtol(val, NULL, 10);
         if (form_get(body, "band", val, sizeof(val))) band = strtol(val, NULL, 10);
         if (form_get(body, "secs", val, sizeof(val))) secs = strtol(val, NULL, 10);
-        if (!radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch) || ch < 1) {
+        if (ch < 1 || ch > 177 || !radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch)) {
             return reply_bad(req, "ch/band");
         }
         if (secs < 0 || secs > 3600) {
@@ -869,7 +869,7 @@ static esp_err_t attack_start_post(httpd_req_t *req)
         if (form_get(body, "ch", val, sizeof(val))) ch = strtol(val, NULL, 10);
         if (form_get(body, "band", val2, sizeof(val2))) band = strtol(val2, NULL, 10);
         if (form_get(body, "secs", val2, sizeof(val2))) secs = strtol(val2, NULL, 10);
-        if (!radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch) || ch < 1) {
+        if (ch < 1 || ch > 177 || !radio_core_channel_valid((radio_band_t)(band ? 1 : 0), (uint8_t)ch)) {
             return reply_bad(req, "ch/band");
         }
         if (secs < 1 || secs > 3600) {

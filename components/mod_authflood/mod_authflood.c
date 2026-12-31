@@ -313,7 +313,8 @@ static esp_err_t authflood_run(int argc, char **argv)
             printf("err: band must be 2.4g or 5g\n");
             return ESP_ERR_INVALID_ARG;
         }
-        if (!radio_core_channel_valid((radio_band_t)band, (uint8_t)ch)) {
+        /* 先用 long 范围挡住 256+ 的回绕（如 292 → 36 会被误当成合法 5G 信道） */
+        if (ch < 1 || ch > 177 || !radio_core_channel_valid((radio_band_t)band, (uint8_t)ch)) {
             printf("err: invalid channel %ld for band %s\n", ch, argv[2]);
             return ESP_ERR_INVALID_ARG;
         }
