@@ -333,3 +333,9 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - **40s Deauth 压测**（自有 SoftAP，2.4G ch6，burst 4/20ms）：`EVT:deauth.stat` 每约 2s 一跳：204/404/608/…/8000，终值 **sent=8000 failed=0**，耗时 40.0s（约 200 帧/秒）；温度 32.1→33.1°C，全程 state=ok 未触发 80°C 降速；压测后 1s Deauth 仍 200/0。
 - 产物：`chimera-c5.bin` 1,601,456 B sha256 `b60313625b12f1c859fcaf275f13a3ed104fc046ba3a2e5fe6b8f73d4295c920`；`merged-chimera-c5.bin` 1,666,992 B sha256 `368437a594d75a8ef5965502989a176494e8d64317b582fe3f6fbaf9869c37d6`。**已在 COM5 板上，boot_scan=1**。
 - 待办：80/90°C 路径仍只在逻辑层面验证（可考虑临时注入阈值做单测后用正常固件刷回）；`ble.drop` 热保护未加；WebUI 攻击页温度实时显示可做（目前只有顶栏 pill）。
+
+## v0.13.4-thermal：ble.drop 也接入热保护（2026-12-31 晚，COM5）
+
+- commit `e1cea75`（CI run `52964460885` **success**，artifact `18329064966`）：`drop_flood_loop()` 改为返回 `bool`（true = 因 ≥90°C 停止）；循环里调用 `sysmon_thermal_guard(NULL)`：STOP → `goto out` 取消扫描、断开连接、`thermal_stop=true` → `finish` 打印 `EVT:ble.drop.thermal:{"state":"stopped"}`、state=`cancelled`；THROTTLE → 仅将空闲等待 100ms ×4。至此外面所有 Wi-Fi/BLE 主动工具都有热保护。
+- 实机（已刷 v0.13.4，`ver=0.13.4-thermal`）：传感器 ready，`TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`；`ble.drop 3` 3.01s（sent=1, errors=0, events=1）；`ble.spam 0 2` 2.07s done；`ble.jammer 2` 2.07s done；Deauth 1s 200/0。
+- 产物：`chimera-c5.bin` 1,601,648 B sha256 `e1c0cb2714f24c1810d05a2e214e1f26792700534d2bb1917152a59fd5b8b56a`；`merged-chimera-c5.bin` 1,667,184 B sha256 `60bf417db8e26e5bea9e4509e0ee7ceb49708142c351cfb45b6f9a35f52b4991`。**已在 COM5 板上，boot_scan=1**。
