@@ -14,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
+#include "chimera_settings.h"
 
 #define SYSMON_PERIOD_MS 1000
 #define SYSMON_TASK_STACK 3072
@@ -27,6 +28,9 @@ static TaskHandle_t s_task = NULL;
 static temperature_sensor_handle_t s_tsens = NULL;
 static bool s_tsens_ready = false;
 static bool s_tsens_tried = false;
+/* 热保护阈值（°C）：启动时从 NVS 读取（set thr_c / stp_c 后重启生效），默认 80/90 */
+static uint8_t s_thr_c = 80;
+static uint8_t s_stp_c = 90;
 
 /* 芯片内置温度传感器：装一次、常开，sysmon 每秒读一次（读不到返回 INT16_MIN 表示 N/A）。
  * 量程 20~100°C：ESP-IDF v5.5.4 的 ESP32-C5 传感器换算表只支持 5 档范围
@@ -163,6 +167,10 @@ esp_err_t sysmon_start(void)
     sysmon_info_t cur;
     memset(&cur, 0, sizeof(cur));
     fill_mem(&cur);
+    chimera_settings_t cfg;
+    chimera_settings_load(&cfg);
+    s_thr_c = cfg.thermal_throttle;
+    s_stp_c = cfg.thermal_stop;
     portENTER_CRITICAL(&s_lock);
     s_info = cur;
     portEXIT_CRITICAL(&s_lock);
@@ -207,20 +215,22 @@ sysmon_thermal_action_t sysmon_thermal_guard(int16_t *temp_c_x10)
         return action;
     }
     int c = (int)t; /* 0.1°C 单位 */
+    const int thr = (int)s_thr_c * 10;
+    const int stp = (int)s_stp_c * 10;
     if (s_level == 2) {
-        /* 已因过热中止：只有明显降温（<85°C）才解除，避免抖动 */
-        if (c < 850) {
-            s_level = c >= 800 ? 1 : 0;
+        /* 已因过热中止：只有降温超过 stop-5°C 才解除，避免抖动 */
+        if (c < stp - 50) {
+            s_level = c >= thr ? 1 : 0;
         } else {
             s_level = 2;
         }
-    } else if (c >= 900) {
+    } else if (c >= stp) {
         s_level = 2;
-    } else if (c >= 800) {
+    } else if (c >= thr) {
         s_level = 1;
-    } else if (c < 750 || s_level < 0) {
+    } else if (c < thr - 50 || s_level < 0) {
         s_level = 0;
-    } else if (s_level == 0 && c < 800) {
+    } else if (s_level == 0 && c < thr) {
         s_level = 0;
     }
     if (s_level == 2) {

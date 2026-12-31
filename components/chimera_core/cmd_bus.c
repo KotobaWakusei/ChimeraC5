@@ -51,7 +51,7 @@ static int cmd_help(int argc, char **argv)
     printf("        scan_active scan_show_hidden scan_min_ms scan_max_ms\n");
     printf("        ble_scan_sec ui_lang ui_refresh_ms\n");
     printf("        deauth_burst deauth_interval_ms deauth_reason\n");
-        printf("        beacon_interval_ms ble_spam_ms led_bright boot_scan\n");
+        printf("        beacon_interval_ms ble_spam_ms led_bright boot_scan thr_c stp_c\n");
     return 0;
 }
 
@@ -229,6 +229,8 @@ static int cmd_get(int argc, char **argv)
     if (key == NULL || strcmp(key, "ble_spam_ms") == 0) printf("ble_spam_ms=%u\n", (unsigned)c.ble_spam_ms);
     if (key == NULL || strcmp(key, "led_bright") == 0) printf("led_bright=%u\n", (unsigned)c.led_bright);
     if (key == NULL || strcmp(key, "boot_scan") == 0) printf("boot_scan=%u\n", (unsigned)c.boot_scan);
+    if (key == NULL || strcmp(key, "thr_c") == 0) printf("thr_c=%u\n", (unsigned)c.thermal_throttle);
+    if (key == NULL || strcmp(key, "stp_c") == 0) printf("stp_c=%u\n", (unsigned)c.thermal_stop);
     if (key != NULL &&
         strcmp(key, "ap_ssid") != 0 && strcmp(key, "ap_pass") != 0 && strcmp(key, "ap_auth") != 0 &&
         strcmp(key, "ap_channel") != 0 && strcmp(key, "ap_max_conn") != 0 && strcmp(key, "ap_hidden") != 0 &&
@@ -237,7 +239,8 @@ static int cmd_get(int argc, char **argv)
         strcmp(key, "ble_scan_sec") != 0 && strcmp(key, "ui_lang") != 0 && strcmp(key, "ui_refresh_ms") != 0 &&
         strcmp(key, "deauth_burst") != 0 && strcmp(key, "deauth_interval_ms") != 0 &&
         strcmp(key, "deauth_reason") != 0 && strcmp(key, "beacon_interval_ms") != 0 &&
-        strcmp(key, "ble_spam_ms") != 0 && strcmp(key, "led_bright") != 0 && strcmp(key, "boot_scan") != 0) {
+        strcmp(key, "ble_spam_ms") != 0 && strcmp(key, "led_bright") != 0 && strcmp(key, "boot_scan") != 0 &&
+        strcmp(key, "thr_c") != 0 && strcmp(key, "stp_c") != 0) {
         printf("refused: unknown key %s\n", key);
         return -1;
     }
@@ -334,6 +337,12 @@ static int cmd_set(int argc, char **argv)
     } else if (strcmp(key, "boot_scan") == 0) {
         if (!s_parse_long(val, 0, 1, &n)) { printf("refused: invalid boot_scan (0|1)\n"); return -1; }
         c.boot_scan = (uint8_t)n;
+    } else if (strcmp(key, "thr_c") == 0) {
+        if (!s_parse_long(val, 20, 100, &n)) { printf("refused: invalid thr_c (20-100)\n"); return -1; }
+        c.thermal_throttle = (uint8_t)n;
+    } else if (strcmp(key, "stp_c") == 0) {
+        if (!s_parse_long(val, 21, 110, &n)) { printf("refused: invalid stp_c (21-110)\n"); return -1; }
+        c.thermal_stop = (uint8_t)n;
     } else {
         printf("refused: unknown key %s\n", key);
         return -1;
@@ -341,6 +350,10 @@ static int cmd_set(int argc, char **argv)
 
     if (c.scan_max_ms < c.scan_min_ms) {
         printf("refused: scan_max_ms must be >= scan_min_ms\n");
+        return -1;
+    }
+    if (c.thermal_stop <= c.thermal_throttle) {
+        printf("refused: stp_c must be > thr_c\n");
         return -1;
     }
     esp_err_t e = chimera_settings_save(&c);

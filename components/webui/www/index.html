@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.14.1">
+<link rel="stylesheet" href="/style.css?v=0.15.0">
 </head>
 <body>
 <header id="topbar">
@@ -410,6 +410,18 @@
       </fieldset>
 
       <fieldset class="group">
+        <legend data-i18n="set.group.thermal">热保护（重启后生效）</legend>
+        <div class="grid">
+          <label class="blk"><span data-i18n="set.thermal_thr">热降速阈值（°C，20–100，默认 80）</span>
+            <input name="thr_c" type="number" min="20" max="100" step="1" required>
+          </label>
+          <label class="blk"><span data-i18n="set.thermal_stop">过热中止阈值（°C，21–110，默认 90，须大于降速阈值）</span>
+            <input name="stp_c" type="number" min="21" max="110" step="1" required>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
         <legend data-i18n="set.group.ui">界面与语言</legend>
         <div class="grid">
           <label class="blk"><span data-i18n="set.ui_lang">界面语言（默认中文）</span>
@@ -447,6 +459,6 @@
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.14.1"></script>
+<script src="/app.js?v=0.15.0"></script>
 </body>
 </html>

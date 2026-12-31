@@ -37,6 +37,8 @@
       'set.deauth_reason': 'Deauth reason code（1–127，默认 7）', 'set.beacon_interval': 'Beacon 泛洪默认间隔（ms，10–1000）',
       'set.ble_spam_ms': 'BLE 刷屏广播间隔（ms，10–1000）', 'set.led_bright': '板载 LED 亮度（0–100%，保存后立即生效）', 'set.group.led': '板载 LED 状态灯',
       'set.group.boot': '开机与按键', 'set.boot_scan': '开机自动扫描 Wi-Fi + 蓝牙（重启后生效）',
+      'set.group.thermal': '热保护（重启后生效）', 'set.thermal_thr': '热降速阈值（°C，20–100，默认 80）',
+      'set.thermal_stop': '过热中止阈值（°C，21–110，默认 90，须大于降速阈值）',
       'set.button_note': '板载 BOOT 按键（GPIO28）：每按一次开/关不限时的 Beacon 假 Wi-Fi；再次按下停止。RESET 为硬件复位键。信标信道优先取上次扫描中信号最强的 2.4GHz AP，否则使用 AP 信道设置。',
       'set.ap_ssid': 'AP 名称（留空 = 自动 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自动（ChimeraC5-XXXX）',
       'set.ap_pass': 'AP 密码（8–63 个 ASCII 可见字符）', 'set.ap_auth': 'AP 加密方式',
@@ -118,6 +120,8 @@
       'set.deauth_reason': 'Deauth reason code (1–127, default 7)', 'set.beacon_interval': 'Beacon flood default interval (ms, 10–1000)',
       'set.ble_spam_ms': 'BLE spam advertising interval (ms, 10–1000)', 'set.led_bright': 'Onboard LED brightness (0–100%, applies immediately)', 'set.group.led': 'Onboard LED',
       'set.group.boot': 'Boot & button', 'set.boot_scan': 'Scan Wi-Fi + BLE automatically at boot (applies after reboot)',
+      'set.group.thermal': 'Thermal protection (applies after reboot)', 'set.thermal_thr': 'Throttle threshold (°C, 20–100, default 80)',
+      'set.thermal_stop': 'Stop threshold (°C, 21–110, default 90, must exceed throttle)',
       'set.button_note': 'Onboard BOOT button (GPIO28): each press toggles an unlimited Beacon fake-Wi-Fi flood; press again to stop. RESET is a hardware reset. Beacon channel prefers the strongest 2.4 GHz AP from the last scan, otherwise the AP channel setting.',
       'set.ap_ssid': 'AP name (empty = auto ChimeraC5-XXXX)', 'set.ap_ssid.ph': 'Auto (ChimeraC5-XXXX)',
       'set.ap_pass': 'AP password (8–63 ASCII chars)', 'set.ap_auth': 'AP security mode',
@@ -199,6 +203,8 @@
       'set.deauth_reason': 'Deauth reason code（1–127、既定 7）', 'set.beacon_interval': 'Beacon フラッド既定間隔（ms、10–1000）',
       'set.ble_spam_ms': 'BLE スパム広告間隔（ms、10–1000）', 'set.led_bright': 'オンボード LED 輝度（0–100%、保存後すぐ反映）', 'set.group.led': 'オンボード LED',
       'set.group.boot': '起動とボタン', 'set.boot_scan': '起動時に Wi-Fi + BLE を自動スキャン（再起動後に反映）',
+      'set.group.thermal': '熱保護（再起動後に反映）', 'set.thermal_thr': 'スロットル閾値（°C、20–100、既定 80）',
+      'set.thermal_stop': '停止閾値（°C、21–110、既定 90、スロットルより大きい値）',
       'set.button_note': 'オンボード BOOT ボタン（GPIO28）：押すたびに無期限の Beacon 偽 Wi-Fi を開始/停止。RESET はハードウェアリセットです。チャネルは前回スキャンで最も強い 2.4GHz AP を優先し、なければ AP チャネル設定を使用します。',
       'set.ap_ssid': 'AP 名（空 = 自動 ChimeraC5-XXXX）', 'set.ap_ssid.ph': '自動（ChimeraC5-XXXX）',
       'set.ap_pass': 'AP パスワード（8–63 文字の ASCII）', 'set.ap_auth': 'AP 暗号化方式',
@@ -909,6 +915,8 @@
     form.ble_spam_ms.value = s.ble_spam_ms || 100;
     form.led_bright.value = (s.led_bright === 0 || s.led_bright) ? s.led_bright : 35;
     if (form.boot_scan) form.boot_scan.checked = !(s.boot_scan === 0 || s.boot_scan === '0');
+    if (form.thr_c) form.thr_c.value = (s.thr_c === 0 || s.thr_c) ? s.thr_c : 80;
+    if (form.stp_c) form.stp_c.value = (s.stp_c === 0 || s.stp_c) ? s.stp_c : 90;
   }
 
   async function loadSettings() {
@@ -948,6 +956,8 @@
     p.set('ble_spam_ms', form.ble_spam_ms.value);
     p.set('led_bright', form.led_bright.value);
     p.set('boot_scan', form.boot_scan.checked ? '1' : '0');
+    if (form.thr_c) p.set('thr_c', form.thr_c.value);
+    if (form.stp_c) p.set('stp_c', form.stp_c.value);
     return p.toString();
   }
 
@@ -960,6 +970,12 @@
       return;
     }
     form.scan_max_ms.setCustomValidity('');
+    if (form.thr_c && form.stp_c && Number(form.stp_c.value) <= Number(form.thr_c.value)) {
+      form.stp_c.setCustomValidity('stp_c must be > thr_c');
+      form.stp_c.reportValidity();
+      return;
+    }
+    if (form.stp_c) form.stp_c.setCustomValidity('');
     $('set-status').textContent = t('set.saving');
     try {
       const r = await apiFetch('/api/settings', {

@@ -40,6 +40,8 @@ typedef struct {
     uint16_t ble_spam_ms;         /* BLE 刷屏/广播间隔，10-1000 ms，默认 100 */
     uint8_t  led_bright;          /* 板载 LED 亮度，0-100%，默认 35（保存后立即生效） */
     uint8_t  boot_scan;           /* 1=开机自动扫描 Wi-Fi+BLE（默认），0=关闭 */
+    uint8_t  thermal_throttle;    /* 热降速阈值 °C，20-100，默认 80（重启后生效） */
+    uint8_t  thermal_stop;        /* 过热中止阈值 °C，21-110，默认 90，须 > thermal_throttle */
 
     /* --- WebUI 界面 --- */
     char     ui_lang[8];       /* zh / en / ja，默认 zh */

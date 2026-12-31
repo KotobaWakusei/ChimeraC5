@@ -27,6 +27,8 @@
 #define KEY_BLE_SPAM_MS   "s_ms"
 #define KEY_LED_BRIGHT    "led_bright"
 #define KEY_BOOT_SCAN     "boot_scan"
+#define KEY_THERM_THR     "thr_c"
+#define KEY_THERM_STOP    "stp_c"
 
 static const char *TAG = "settings";
 
@@ -60,6 +62,8 @@ void chimera_settings_defaults(chimera_settings_t *s)
     s->ble_spam_ms = 100;
     s->led_bright = 35;
     s->boot_scan = 1;
+    s->thermal_throttle = 80;
+    s->thermal_stop = 90;
 }
 
 static bool lang_valid(const char *lang)
@@ -137,6 +141,13 @@ static void sanitize(chimera_settings_t *s)
     if (s->boot_scan > 1) {
         s->boot_scan = 1;
     }
+    if (s->thermal_throttle < 20 || s->thermal_throttle > 100) {
+        s->thermal_throttle = 80;
+    }
+    if (s->thermal_stop < 21 || s->thermal_stop > 110 || s->thermal_stop <= s->thermal_throttle) {
+        s->thermal_throttle = 80;
+        s->thermal_stop = 90;
+    }
 }
 
 static void get_str(nvs_handle_t h, const char *key, char *dst, size_t dst_size, char *buf, size_t buf_size)
@@ -179,6 +190,8 @@ esp_err_t chimera_settings_load(chimera_settings_t *s)
     (void)nvs_get_u16(h, KEY_BLE_SPAM_MS, &s->ble_spam_ms);
     (void)nvs_get_u8(h, KEY_LED_BRIGHT, &s->led_bright);
     (void)nvs_get_u8(h, KEY_BOOT_SCAN, &s->boot_scan);
+    (void)nvs_get_u8(h, KEY_THERM_THR, &s->thermal_throttle);
+    (void)nvs_get_u8(h, KEY_THERM_STOP, &s->thermal_stop);
 
     nvs_close(h);
     sanitize(s);
@@ -218,6 +231,8 @@ esp_err_t chimera_settings_save(const chimera_settings_t *s)
     if (err == ESP_OK) err = nvs_set_u16(h, KEY_BLE_SPAM_MS, s->ble_spam_ms);
     if (err == ESP_OK) err = nvs_set_u8(h, KEY_LED_BRIGHT, s->led_bright);
     if (err == ESP_OK) err = nvs_set_u8(h, KEY_BOOT_SCAN, s->boot_scan);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_THERM_THR, s->thermal_throttle);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_THERM_STOP, s->thermal_stop);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     return err;
