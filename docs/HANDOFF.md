@@ -377,7 +377,7 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - **STOP**：`set thr_c 20`、`set stp_c 21` → `reboot`（50 AP + BLE done）→ `temp` = `state:"stop"`；`run wifi.deauth ... 2` → `EVT:deauth.stat:{"sent":0,"failed":0}`、`EVT:deauth.thermal:{"state":"stopped"}`、`EVT:task.state:{"tool":"wifi.deauth","state":"cancelled"}`（首轮发送前中止）。
   - 恢复：`set stp_c 90`、`set thr_c 80` → reboot → get `thr_c=80 stp_c=90 boot_scan=1`；`temp` = `TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`。当前阈值已恢复默认。
   - CLI 拒绝验证（thr_c=80 时）：`set stp_c 70` → refused: stp_c must be > thr_c；`set thr_c 101` → refused invalid thr_c；`set stp_c 10` → refused invalid stp_c。
-  - **注意顺序**：从 (20,70) 恢复到 (80,90) 时先 `set stp_c 90` 再 `set thr_c 80` 才可（先设 thr_c 80 会与旧 stp_c 70 冲突被拒）；文档已写明。脚本第一次恢复顺序写反导致板子临时停在 20/70（state=throttle），已按正确顺序恢复并重启确认。
+- **注意顺序**：从 (20,70) 恢复到 (80,90) 时先 `set stp_c 90` 再 `set thr_c 80` 才可（先设 thr_c 80 会与旧 stp_c 70 冲突被拒）；文档已写明。脚本第一次恢复顺序写反导致板子临时停在 20/70（state=throttle），已按正确顺序恢复并重启确认。
 - 产物：`chimera-c5.bin` 1,604,528 B sha256 `c5f3e969c084eb2b10dd98b8e7cc39d807f840a02554749ced649ff9e687778a`；`merged-chimera-c5.bin` 1,670,064 B sha256 `75cc61304246ddd646d632e313d2d922d5d6639de2553e3cf78a34bb26228f0b`。**已刷 COM5（boot_scan=1，热阈值 80/90，空闲）**。
 - 未做：新 WebUI 分组浏览器目检（用户禁止再连设备热点）；ble.drop/ibeacon/eddystone/connectflood 的 THROTTLE/STOP 路径未单独测。authflood/ble.spam/ble.jammer 的 THROTTLE/STOP 见下方扩展验证。
 - **THROTTLE/STOP 扩展验证（同 v0.15.0，COM5，2026-12-31 晚）**：
@@ -386,3 +386,14 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - 已恢复默认：set stp_c 90 → set thr_c 80 → reboot → thr_c=80 stp_c=90 boot_scan=1；TEMP `{"temp_c":33.1,"state":"ok"}`。
   - ble.drop / ibeacon / eddystone / connectflood 的 THROTTLE/STOP 路径随后也已验证（见下）。
   - **其余 BLE 工具验证完成（2026-12-31 深夜，同 v0.15.0）**：THROTTLE(31/110)：ble.ibeacon、ble.eddystone、ble.connectflood 各 2s → **5 sent / 0 errors**；ble.drop 2s → sent=2, events=2, errors=0（2.11s）；STOP(20/21)：上述四工具均 **0 sent/0 errors**、`EVT:ble.<tool>.thermal:{"state":"stopped"}`、state=cancelled、0.06s 内结束。已恢复 `thr_c=80, stp_c=90` 重启，`TEMP:{"temp_c":33.1,"state":"ok"}`；`boot_scan=1`。**所有主动 Wi-Fi/BLE 工具的热降速与中止路径均已实机验证。**
+
+## v0.15.1-webui：WebUI 深度校验与修复（2027-01-01 00:xx）
+
+- 用户指示“继续校验代码，检测错误，特别是 WebUI”。此时 **COM5 已消失**（系统仅 COM4 CH340），不能刷写，只做静态审计/CI 构建。
+- **发现并修复 WebUI 真 bug（提交 `dacb4dc`，CI run `53000110608` success，artifact `18343827759`）**：
+  1. **粘性 customValidity 导致设置表单无法提交**：v0.15.0 在 submit 中给 `form.stp_c` 设置 `setCustomValidity('stp_c must be > thr_c')`；之后用户改正 `thr_c/stp_c` 时，`input` 监听只清除 `scan_max_ms` 的校验，`stp_c` 旧错误一直保留；再次提交时 `form.reportValidity()` 在交叉校验之前就返回 false，永远提交不了。修复：submit 开头清除 `scan_max_ms`/`stp_c` 的 customValidity 再 `reportValidity()`；`input` 事件同时清两者。
+  2. **设置 POST body 512 太小**：所有 22 个字段经 URLSearchParams 提交，31 字符 SSID + 63 字符密码含转义字符时最坏约 600B+ → `settings_post` 的 `char body[512]` 会返回 413。改为 `body[1024]`。
+  3. i18n 补全：en/ja `atk.note` 增加热保护说明；zh 说明改为可调阈值。版本 `0.15.1-webui`，WebUI 缓存串 `?v=0.15.1`。
+- **自动静态审计结果（全部通过）**：HTML 88 个 id 无重复、标签闭合正常；设置表单 22 个字段全部被 `form.X` 引用；`$()` 引用的 58 个 id 全部存在于 index.html；123 个 `data-i18n` key 在 zh/en/ja 均存在；53 个 `t()` key 三语齐全；`app.js` 的 12 个 `apiFetch` 端点与 15 个 `/api/*` 字符串全部在 webui.c 已注册；settings JSON 字段 ↔ fillForm ↔ buildFormBody ↔ settings_post 接受字段 四方一致；esprima 解析 app.js OK；tree-sitter 解析 webui.c OK。
+- **未刷入**：v0.15.1 固件已构建并下载到 `C:\ProgramData\ChimeraC5\ci_v151`：`chimera-c5.bin` 1,605,440 B sha256 `84b2991cb1fae904439fb08c88d7e365e9e5a88671b189e5ff0fed74bd6f953b`；`merged` 1,670,976 B sha256 `61eac01cd145e9d6e44a3aa345132f7154b81267484af084ce4395cf39b1e544`。**COM5 恢复后第一件事是刷 v0.15.1 并验证**（板上仍是 v0.15.0）。
+- 浏览器实测仍因“不要连接设备热点”的限制未做。

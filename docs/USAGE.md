@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值，v0.15.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值，v0.15.1）
 
-> 适用版本：`0.15.0-thermalcfg`（commit 见仓库 main 分支）
+> 适用版本：`0.15.1-webui`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -536,6 +536,16 @@ idf.py build
 - **改动文件**：`chimera_settings.h/.c`（`thermal_throttle/thermal_stop`，NVS 键 `thr_c/stp_c`，默认 80/90，校验 stop>throttle）；`cmd_bus.c`（`get/set thr_c/stp_c` 与范围/交叉校验）；`sysmon.c`（启动读设置、guard 用变量阈值、CMake 加 `chimera_settings`）；`webui.c`（`/api/settings` 增 `thr_c/stp_c` 字段与 POST 校验 `stp_c<=thr_c`）；`index.html` + `app.js`（新分组与两个数字输入、三语 i18n、表单校验）；版本 `0.15.0-thermalcfg`，WebUI 缓存串 `?v=0.15.0`。
 - **CI/产物**：commit `d0cbf3e`，firmware-builds run `52989050225` success，artifact `18338539110`；`chimera-c5.bin` 1,604,528 B（sha256 `c5f3e969c084eb2b10dd98b8e7cc39d807f840a02554749ced649ff9e687778a`）；`merged-chimera-c5.bin` 1,670,064 B（sha256 `75cc61304246ddd646d632e313d2d922d5d6639de2553e3cf78a34bb26228f0b`）。已刷 COM5 并实测。
 - 未做：新 WebUI 热保护分组的浏览器目检；Authflood 真实第二台授权 AP 验证。
+
+### 4.4.11 v0.15.1 WebUI 代码校验与修复（`0.15.1-webui`）
+
+- **修复粘性校验阻塞设置提交**（`app.js`）：v0.15.0 的 `stp_c ≤ thr_c` 交叉校验会给 `form.stp_c` 设置 `customValidity(...)`，但输入变化时只清除了 `scan_max_ms` 的校验，`stp_c` 的旧错误一直保留；用户改正数值后点保存，`form.reportValidity()` 仍会被旧错误拦住，表单永远提交不了。修复：提交开始时先清 `scan_max_ms` / `stp_c` 的 customValidity 再 `reportValidity()`；`input` 事件同时清两者。
+- **加宽设置表单请求体**（`webui.c`）：`settings_post` 的 `body[512]` → `body[1024]`。所有设置项经 `URLSearchParams` 提交，31 字符 SSID + 63 字符密码在含需转义可见字符时最坏约 600B，512 会返回 413；现在可容纳。
+- **补全 i18n**：攻击页说明 `atk.note` 的英文/日文补上热保护说明，中文改为“默认 80/90°C 并可在设置 → 热保护调整”，三语一致。
+- **静态校验结果**（`app.js`/`index.html`/`webui.c` 自动审计）：88 个 HTML id 无重复、标签闭合无错误、表单字段 22 个全部被 JS 引用；`$()` 引用的 58 个 id 全部存在；123 个 `data-i18n` key 在 zh/en/ja 字典中均存在；53 个 `t()` key 三语齐全；`app.js` 调用的全部 `/api/*` 端点在 `webui.c` 已注册；settings JSON 字段 ↔ `fillForm` 字段 ↔ `buildFormBody` 字段 ↔ 服务端 `settings_post` 接受字段四方一致；esprima 解析 `app.js` 通过；tree-sitter 解析 `webui.c` 通过。
+- **构建**：commit `dacb4dc`，CI run `53000110608` success，artifact `18343827759`；`chimera-c5.bin` 1,605,440 B（sha256 `84b2991cb1fae904439fb08c88d7e365e9e5a88671b189e5ff0fed74bd6f953b`）；`merged-chimera-c5.bin` 1,670,976 B（sha256 `61eac01cd145e9d6e44a3aa345132f7154b81267484af084ce4395cf39b1e544`）。
+- **未刷入**：v0.15.1 构建期间板子从 COM5 消失（系统只剩 COM4 CH340），无法刷写/串口复测；固件产物已下载到 `C:\ProgramData\ChimeraC5\ci_v151`，等 COM5 恢复后需刷入（当前板上仍是 v0.15.0-thermalcfg）。
+- 未做：新修复的浏览器实测（受设备热点限制；用户明确要求不要连接设备热点）；建议下次串口恢复后做一次 `set stp_c 80` 被拒 → 改正 → 保存的 WebUI 实测。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
