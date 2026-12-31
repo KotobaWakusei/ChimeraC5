@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值，v0.15.1）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值 + WebUI 校验修复，v0.15.2）
 
-> 适用版本：`0.15.1-webui`（commit 见仓库 main 分支）
+> 适用版本：`0.15.2-webui`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -546,6 +546,12 @@ idf.py build
 - **构建**：commit `dacb4dc`，CI run `53000110608` success，artifact `18343827759`；`chimera-c5.bin` 1,605,440 B（sha256 `84b2991cb1fae904439fb08c88d7e365e9e5a88671b189e5ff0fed74bd6f953b`）；`merged-chimera-c5.bin` 1,670,976 B（sha256 `61eac01cd145e9d6e44a3aa345132f7154b81267484af084ce4395cf39b1e544`）。
 - **未刷入**：v0.15.1 构建期间板子从 COM5 消失（系统只剩 COM4 CH340），无法刷写/串口复测；固件产物已下载到 `C:\ProgramData\ChimeraC5\ci_v151`，等 COM5 恢复后需刷入（当前板上仍是 v0.15.0-thermalcfg）。
 - 未做：新修复的浏览器实测（受设备热点限制；用户明确要求不要连接设备热点）；建议下次串口恢复后做一次 `set stp_c 80` 被拒 → 改正 → 保存的 WebUI 实测。
+- **v0.15.2-webui（commit `3ca1546`，CI run `53001309931` success，artifact `18344363378`）**：
+  - 修复**信道参数 uint8 截断**：`webui.c` 的 deauth / authflood / eapol 三个处理函数先用 `(uint8_t)ch` 再校验，`ch=292` 在 5G 下会回绕成 36 被误接受；现在先以 long 判断 `ch < 1 || ch > 177` 再 cast。串口 CLI `mod_deauth` / `mod_authflood` 的 `long ch` 同样加范围保护。
+  - 顶栏温度 pill 颜色改为跟随可配置阈值（`tempThrC/tempStpC` 由 `fillForm` 从 `thr_c/stp_c` 更新；≥ `stp_c` 红色、≥ `thr_c` 橙色），不再写死 80/65°C。
+  - 静态审计重跑通过（esprima + tree-sitter + HTML/id/i18n/API 字段检查）。
+  - 产物：`chimera-c5.bin` 1,605,424 B（sha256 `0c1072c4d1a8fb7557cdda0100191b0ba6193d3ffab0d6d92b30339df48d682e`）；`merged-chimera-c5.bin` 1,670,960 B（sha256 `358a51d901ca2dd82ea26b351140e03c466d1d64ec2c6bef50ae99cca4101c42`）；已下载到 `C:\ProgramData\ChimeraC5\ci_v152`。
+  - **仍未刷入**：COM5 一直未恢复（系统只有 COM4），板上仍是 v0.15.0；恢复后应刷 v0.15.2 并补做 WebUI 实测。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

@@ -95,3 +95,4 @@
 - [x] v0.15.0-thermalcfg：热阈值可配置（`thr_c` 20–100 默认 80、`stp_c` 21–110 默认 90；NVS/CLI/API/WebUI）；实机低阈值验证 THROTTLE（31/110 → deauth 2s 仅 100 帧、约 50 帧/秒）与 STOP（20/21 → deauth 0 帧 cancelled + `EVT:deauth.thermal`）；已恢复默认 80/90 并刷 COM5
 - [x] v0.15.0 热保护全覆盖验证：authflood、ble.spam、ble.jammer、ble.ibeacon、ble.eddystone、ble.connectflood、ble.drop 的 THROTTLE/STOP 均已实机验证（降速约 1/4；STOP 0 帧 + cancelled + `EVT:<tool>.thermal`）；阈值已恢复默认 80/90
 - [x] v0.15.1-webui：修复 stp_c 粘性 customValidity 阻塞设置表单提交；settings POST body 512→1024；补全 en/ja 热保护说明；静态审计（id/i18n/API 端点/表单字段一致性）全过；CI 成功但板子 COM5 消失未刷
+- [x] v0.15.2-webui：修复 WebUI/CLI 信道参数 uint8 截断（292→36）；温度 pill 颜色改为跟随可配置阈值；CI 成功（run 53001309931）；COM5 仍未恢复，v0.15.1/v0.15.2 待刷

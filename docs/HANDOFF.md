@@ -397,3 +397,12 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - **自动静态审计结果（全部通过）**：HTML 88 个 id 无重复、标签闭合正常；设置表单 22 个字段全部被 `form.X` 引用；`$()` 引用的 58 个 id 全部存在于 index.html；123 个 `data-i18n` key 在 zh/en/ja 均存在；53 个 `t()` key 三语齐全；`app.js` 的 12 个 `apiFetch` 端点与 15 个 `/api/*` 字符串全部在 webui.c 已注册；settings JSON 字段 ↔ fillForm ↔ buildFormBody ↔ settings_post 接受字段 四方一致；esprima 解析 app.js OK；tree-sitter 解析 webui.c OK。
 - **未刷入**：v0.15.1 固件已构建并下载到 `C:\ProgramData\ChimeraC5\ci_v151`：`chimera-c5.bin` 1,605,440 B sha256 `84b2991cb1fae904439fb08c88d7e365e9e5a88671b189e5ff0fed74bd6f953b`；`merged` 1,670,976 B sha256 `61eac01cd145e9d6e44a3aa345132f7154b81267484af084ce4395cf39b1e544`。**COM5 恢复后第一件事是刷 v0.15.1 并验证**（板上仍是 v0.15.0）。
 - 浏览器实测仍因“不要连接设备热点”的限制未做。
+
+## v0.15.2-webui：uint8 信道截断修复 + 温度色随阈值（2027-01-01 00:xx）
+
+- commit `3ca1546`（CI run `53001309931` **success**，artifact `18344363378`）。
+- 修复：`webui.c` 的 `attack_start_post` 中 deauth / authflood / eapol 三处 `radio_core_channel_valid(..., (uint8_t)ch)` 先截断再校验（`ch=292`→36 在 5G 被误接受）；改为 `ch < 1 || ch > 177 || !radio_core_channel_valid(..., (uint8_t)ch)`。CLI `mod_deauth.c` / `mod_authflood.c` 的 `long ch` 同样补齐 long 范围检查。
+- 修复：顶栏温度 pill 颜色写死 80/65°C；改为 `tempThrC/tempStpC` 全局变量，`fillForm(s)` 从 `thr_c/stp_c` 更新，`pollSys()` 用 `tc >= tempStpC` 红、`tc >= tempThrC` 橙。
+- 静态审计重跑全部通过（`webui_audit.py`：HTML/id/i18n；esprima；tree-sitter）。
+- 产物：`chimera-c5.bin` 1,605,424 B sha256 `0c1072c4d1a8fb7557cdda0100191b0ba6193d3ffab0d6d92b30339df48d682e`；`merged` 1,670,960 B sha256 `358a51d901ca2dd82ea26b351140e03c466d1d64ec2c6bef50ae99cca4101c42`。已下载到 `C:\ProgramData\ChimeraC5\ci_v152`。
+- **COM5 仍不存在**（仅 COM4 CH340），v0.15.1 / v0.15.2 均未刷入；板上仍是 v0.15.0-thermalcfg。恢复后第一件事：刷 `ci_v152\merged-chimera-c5.bin` 并做 WebUI 实测（customValidity 修复、thr_c/stp_c 表单、温度颜色）。
