@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流，v0.14.0）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流，v0.14.1）
 
-> 适用版本：`0.14.0-authopt`（commit 见仓库 main 分支）
+> 适用版本：`0.14.1-authopt`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -510,6 +510,7 @@ idf.py build
 - **改动**：`components/mod_authflood/mod_authflood.c` 中 `int burst = 1;`（替换读取 `sc.deauth_burst` 的逻辑，保留注释与 sweep 数据）；版本 `0.14.0-authopt`，WebUI 缓存串 `?v=0.14.0`。
 - **实机验证（v0.14.0，COM5）**：开机 `ChimeraC5 v0.14.0-authopt`，传感器 ready，`boot_scan=1` 自动扫描完成（Wi-Fi 约 50 AP + BLE done）；`deauth_burst=4, deauth_interval_ms=20` 未被改动；Deauth 1s → **200/0**；Authflood 2s → 1s 时 `sent=50, failed=1`，终值 **sent=67, failed=15**，耗时 5.04s（2s 发送 + 3s NO_MEM 冷却）；**刚结束立刻** Deauth 1s → **200/0**；`temp` 读数 34.1°C ok。
 - **CI**：commit `cf5db8a`，firmware-builds run `52986773202` success，artifact `18338524148`（1,892,446 B）；`chimera-c5.bin` 1,601,488 B（sha256 `c1ada81042d8cd701311e2d7a66d5a0ef5753c8edbab4c29273f17b49d57d506`）；`merged-chimera-c5.bin` 1,667,024 B（sha256 `2240d428d4c21b98f6924cef03391c4ed772f6ecc469ed4b1e37ff864af81849`），已刷入 COM5。
+- **v0.14.1-authopt（commit `4ac4ae1`，CI run `52987817260` success，artifact `18339806113`，当前已刷）**：Authflood 冷却可观测化。`/api/attack/status` 的 `authflood` 新增 `"cooling":true|false`；冷却开始/结束打印 `EVT:authflood.cooling:{"state":"start","ms":3000}` / `{"state":"done"}`；WebUI 攻击页在冷却期间显示「冷却中… N」（zh/en/ja，`atk.st.cooling`）。实机：`authflood 2s` → 1.06s `50/1`、1.98s `65/16` → `cooling start` → 4.98s `cooling done` + `task.state done`（3.0s 冷却）；随后 Deauth 1s → 200/0；`TEMP` 33.1°C ok。产物：`chimera-c5.bin` 1,601,840 B（sha256 `3425e593bca4395e9732acd4a7a72ac5d3b79ec185ce05d96496b95f394177ce`）；`merged-chimera-c5.bin` 1,667,376 B（sha256 `695dd849c8c7e2c81282c81a4fb8c138566a6e164f8968973c33d5ea7ec91985`）。
 
 > **WebUI 验证备注**：v0.13.4 曾一次性抓取到 `/api/sysinfo` 返回 `"temp_ok":true,"temp_c":"32.1"`，`/api/settings` 有 `boot_scan=1`，`POST boot_scan=1` → `{"ok":true}`、`boot_scan=2` → 400 `invalid: boot_scan`，HTML 含 `boot_scan` 复选框/`temp-val`，`app.js` 含 `temp_ok`/`sys.temp`/`boot_scan`。**用户要求之后不要再连接设备热点**；WebUI 后续验证只做静态/API 代码检查或在用户明确同意下进行。
 

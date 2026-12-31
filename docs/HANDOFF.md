@@ -354,3 +354,10 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - **安全注意**：期间为了验证 WebUI 临时把开发机 WLAN 连到设备热点，用户明确说“**不要连接他的wifi啊**”。已切回 `ChinaNet-403-5G` 并确认联网正常。**后续禁止再自动连接 `ChimeraC5-1EE4` / 设备热点**；设备 WebUI 验证只能做静态/API 代码检查，或在用户明确允许下进行。
 - WebUI HTTP 一次性验证结果（当时 v0.13.4）：`/api/sysinfo` → `temp_ok:true,temp_c:"32.1"`；`/api/settings` → `boot_scan=1`；`POST boot_scan=1` ok；`POST boot_scan=2` 400 invalid: boot_scan；HTML 有 boot_scan 复选框 + temp-val；app.js 含 temp_ok/sys.temp/boot_scan。仍未做真实浏览器渲染/交互目检。
 - 待办：Authflood 真实对端验证（需要第二台授权 AP，不能用邻居网络）；80/90°C 热保护阈值未实测；`ble.drop` 热路径未实测；WebUI 攻击页要实时温度可再做。
+
+## v0.14.1-authopt：Authflood 冷却可观测化（2026-12-31 深夜，COM5）
+
+- commit `4ac4ae1`（CI run `52987817260` **success**，artifact `18339806113`）：`mod_authflood_status_t` 新增 `cooling`；冷却开始/结束打印 `EVT:authflood.cooling:{"state":"start","ms":3000}` 与 `{"state":"done"}`；`/api/attack/status` 的 `authflood` 增加 `"cooling":true|false`；WebUI `renderAttack()` 在 `af.cooling` 时显示 `冷却中… N`（i18n `atk.st.cooling` zh/en/ja）；启动时重置 `s_st.cooling=false`。
+- 实机（已刷 v0.14.1，COM5）：`ver=0.14.1-authopt`，传感器 ready、`boot_scan=1`（Wi-Fi 约 50 AP + BLE done）；Authflood 2s 时间线：1.06s `stat 50/1` → 1.98s `stat 65/16` → `cooling start ms=3000` → 4.98s `cooling done` → `task.state done`；随后 Deauth 1s = **200/0**；`TEMP` 33.1°C ok。
+- 产物：`chimera-c5.bin` 1,601,840 B sha256 `3425e593bca4395e9732acd4a7a72ac5d3b79ec185ce05d96496b95f394177ce`；`merged-chimera-c5.bin` 1,667,376 B sha256 `695dd849c8c7e2c81282c81a4fb8c138566a6e164f8968973c33d5ea7ec91985`。**已在 COM5 板上，boot_scan=1，空闲**。
+- 用户要求：不要连接设备热点。本轮仅用串口验证，未触碰 WLAN。
