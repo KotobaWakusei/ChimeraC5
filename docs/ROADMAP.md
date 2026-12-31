@@ -88,3 +88,4 @@
 - [x] v0.12.1/v0.12.2 Authflood：STA 接口试验无收益回退；发现 Authflood NO_MEM 会连累紧接的 Deauth（21/179 → 等 3s 恢复 200/0）；加 3s NO_MEM 冷却后 Authflood 2s 结束瞬间 Deauth 1s = 200/0；当前已刷 v0.12.2-c5auth。详见 `docs/USAGE.md` 4.4.7
 - [x] v0.13.0/v0.13.1 芯片温度与热保护（`0.13.1-thermal`）：sysmon 每秒读 ESP32-C5 内置温度传感器（20~100°C 档；20~110 跨档被驱动拒 → 已修）；`/api/sysinfo` 增 `temp_ok/temp_c`，WebUI 顶栏温度 pill；deauth/authflood/beacon/probeflood 轮次调用热保护：≥80°C 间隔×4 降速、≥90°C 中止（cancelled + EVT:thermal）；实机传感器 ready、32.1°C、10s Deauth 2000 帧 0 失败；80/90°C 路径未实测。参考 tamvt-dev/esp32-c5-wifi-toolkit 热降频。详见 `docs/USAGE.md` 4.4.8
 - [x] v0.13.2-thermal：热保护扩展到 BLE 广播（spam/ibeacon/eddystone/connectflood/jammer），实机 v0.13.2 已刷、传感器 ready、BLE/Deauth 正常（80/90°C 路径未实测）；修复 `thermal_stop` 未初始化导致的 CI 失败。见 `docs/HANDOFF.md`
+- [x] v0.13.3-thermal：串口 `temp` 命令（`TEMP:{ok,temp_c,state}`）+ 攻击页热保护说明；40s 连续 Deauth 压测 8000 帧 0 失败（200 帧/秒），温度 32.1→33.1°C 全程 ok；已刷 COM5

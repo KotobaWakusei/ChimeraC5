@@ -324,3 +324,12 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 实机（已刷 v0.13.2，`ver=0.13.2-thermal`）：开机传感器 ready（20~100C），`EVT:thermal:{"temp":32.1,"state":"ok"}`；2s：ble.spam 20/0、ibeacon 20/0、eddystone 20/0、connectflood 20/0、jammer 90/0；ble.drop 2.07s 正常 done（无目标 sent=0）；Deauth 1s 仍 200/0。80/90°C 路径仍未实测。
 - 产物：`chimera-c5.bin` 1,600,912 B sha256 `7878392ff6b6ed39e28172374277f69174854835d51ae14899ba914d36d2b84b`；`merged-chimera-c5.bin` 1,666,448 B sha256 `d807fd88183a4e5a4b7a9b3e94fa6db644a638b20424333e888ecc885e6f31a4`。**已在 COM5 板上，boot_scan=1**。
 - 待办：80/90°C 实测（加热或阈值注入测试）、`ble.drop` 热保护、WebUI 攻击页显示温度/状态、浏览器目检、Authflood 对端验证。
+
+## v0.13.3-thermal：串口 temp 命令 + 40s Deauth 压测（2026-12-31 晚，COM5）
+
+- commit `79037c2`（CI run `52960771478` **success**，artifact `18328925008`）：`cmd_bus.c` 新增 `temp` 命令（`TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`，`sysmon_thermal_guard(&t)` 带出温度与状态；传感器不可用 `ok:false`），`help` 增一行，`chimera_core` `PRIV_REQUIRES` 加 `sysmon`；`app.js` 攻击页中文 `atk.note` 补热保护说明；版本 `0.13.3-thermal`，WebUI 缓存串 `?v=0.13.3`。
+- 注意：v0.13.3 第一次下载 artifact 时 `productionresultssa32.blob.core.windows.net` DNS 失败，导致我重复刷了一次旧的 v0.13.2 缓存包（`ci_build` 未更新）——确认后重新下载新包（sha256 `368437a5…9c37d6`，1,666,992 B）并刷入；最终板上 `info` 确认 `0.13.3-thermal`。以后刷写前必须比对 `sha256sums.txt` 与预期版本。
+- 实机：`ChimeraC5 v0.13.3-thermal`，传感器 ready；3 次 `temp` 都是 `TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`；Deauth 1s = 200/0。
+- **40s Deauth 压测**（自有 SoftAP，2.4G ch6，burst 4/20ms）：`EVT:deauth.stat` 每约 2s 一跳：204/404/608/…/8000，终值 **sent=8000 failed=0**，耗时 40.0s（约 200 帧/秒）；温度 32.1→33.1°C，全程 state=ok 未触发 80°C 降速；压测后 1s Deauth 仍 200/0。
+- 产物：`chimera-c5.bin` 1,601,456 B sha256 `b60313625b12f1c859fcaf275f13a3ed104fc046ba3a2e5fe6b8f73d4295c920`；`merged-chimera-c5.bin` 1,666,992 B sha256 `368437a594d75a8ef5965502989a176494e8d64317b582fe3f6fbaf9869c37d6`。**已在 COM5 板上，boot_scan=1**。
+- 待办：80/90°C 路径仍只在逻辑层面验证（可考虑临时注入阈值做单测后用正常固件刷回）；`ble.drop` 热保护未加；WebUI 攻击页温度实时显示可做（目前只有顶栏 pill）。

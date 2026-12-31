@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护，v0.13.2）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护，v0.13.3）
 
-> 适用版本：`0.13.2-thermal`（commit 见仓库 main 分支）
+> 适用版本：`0.13.3-thermal`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -444,7 +444,7 @@ idf.py build
 - 仍为部分可用：Authflood 受驱动 TX 资源限制，2s 约 70 帧成功；NO_MEM 退避+冷却已避免“白失败堆积”和“连累下一个工具”。
 - v0.12.2 产物：`chimera-c5.bin` 1,594,240 B（sha256 `32860f0175c963ef89a84dd7ee32174d5c3eab8dc657aa2e3769ba66518c2e8c`）；`merged-chimera-c5.bin` 1,659,776 B（sha256 `40f5824ab170c308dfba12294ca52cda54258569b560da792a652959659f6c17`）。
 
-### 4.4.8 v0.13.0/v0.13.1/v0.13.2 芯片温度显示与热保护（`0.13.2-thermal`，当前已刷）
+### 4.4.8 v0.13.0/v0.13.1/v0.13.2/v0.13.3 芯片温度显示与热保护（`0.13.3-thermal`，当前已刷）
 
 > 参考网上同平台项目 [tamvt-dev/esp32-c5-wifi-toolkit](https://github.com/tamvt-dev/esp32-c5-wifi-toolkit)（ESP32-C5 双频攻击固件）：它的 `deauthperf [eco|normal|turbo]` 用芯片温度做降速（≥80°C 降档、≥90°C 强制 ECO），NO_MEM 时短暂让出 3–5ms；`patch_libnet80211.py` 则是「整个 sanity check 直接 return 0」的激进补丁。ChimeraC5 继续保留自己的 **2 字节最小补丁**（只放行 0xB0..0xF0 管理子类型），并吸收它的**热降频/过热中止**思路做了防御性实现。
 
@@ -470,6 +470,15 @@ idf.py build
 - 构建插曲：v0.13.2 首次提交 `634a686` 的 CI run `52956992206` 失败：`mod_ble_extra.c:487: 'thermal_stop' may be used uninitialized [-Werror=maybe-uninitialized]`（`drop` 模式在变量声明之前就 `goto finish`）；把 `bool thermal_stop = false;` 移到函数前部后 `9ebb485` 构建通过。
 - 实机验证（v0.13.2，COM5）：开机 `ChimeraC5 v0.13.2-thermal`，`sysmon: temperature sensor ready (range 20~100C)`，`boot_scan=1` 自动扫描完成；`EVT:thermal:{"temp":32.1,"state":"ok"}`；2s 各 BLE 工具：`ble.spam` 20/0、`ibeacon` 20/0、`eddystone` 20/0、`connectflood` 20/0、`jammer` 90/0（2.07s），`ble.drop` 2s 正常结束（该轮无目标 sent=0）；Deauth 1s 仍 200/0。均未触发 80/90°C 路径。
 - 产物：`chimera-c5.bin` 1,600,912 B（sha256 `7878392ff6b6ed39e28172374277f69174854835d51ae14899ba914d36d2b84b`）；`merged-chimera-c5.bin` 1,666,448 B（sha256 `d807fd88183a4e5a4b7a9b3e94fa6db644a638b20424333e888ecc885e6f31a4`）。
+
+**v0.13.3-thermal（commit `79037c2`，CI run `52960771478` success，artifact `18328925008`，当前已刷 COM5）**
+
+- 串口新增 `temp` 命令：打印单行 `TEMP:{"ok":true,"temp_c":32.1,"state":"ok|throttle|stop"}`（传感器不可用时 `{"ok":false,"state":"..."}`）；`help` 同步列出。`chimera_core` 的 `PRIV_REQUIRES` 加 `sysmon`。
+- WebUI 攻击页 `atk.note`（中文）补充热保护说明：≥80°C 时 Wi-Fi/BLE 主动工具自动间隔 ×4 降速，≥90°C 自动中止（EVT:thermal），顶栏显示当前温度。
+- 实机验证（v0.13.3，COM5）：开机 `ChimeraC5 v0.13.3-thermal`，传感器 ready；连续 3 次 `temp` → `TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`；Deauth 1s → 200/0。
+- **40 秒连续 Deauth 压测**（自有 SoftAP，2.4G ch6，burst4/20ms，期间每 ~5s 发一次 `temp`）：总耗时 40.0s，每 2s 左右统计一次；终值 **sent=8000, failed=0**（约 200 帧/秒）；温度仅从 32.1°C 升到 33.1°C，全程 `state:"ok"` 未触发降速；压测后立刻再 Deauth 1s 仍 200/0，任务正常结束。
+- 产物：`chimera-c5.bin` 1,601,456 B（sha256 `b60313625b12f1c859fcaf275f13a3ed104fc046ba3a2e5fe6b8f73d4295c920`）；`merged-chimera-c5.bin` 1,666,992 B（sha256 `368437a594d75a8ef5965502989a176494e8d64317b582fe3f6fbaf9869c37d6`）。
+- 说明：`EVT:thermal` 只在热状态变化时打印一条（通常首次进入 OK 时一条）；压测脚本日志里反复出现同一条是测试脚本对累积串口缓冲重复正则匹配所致，设备并未刷屏。
 - 桌面软件 1.6.1 未改（不显示温度/不解析 `boot_scan`，多出的 JSON 字段不影响它）。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
