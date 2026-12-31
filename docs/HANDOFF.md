@@ -340,3 +340,17 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 实机（已刷 v0.13.4，`ver=0.13.4-thermal`）：传感器 ready，`TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`；`ble.drop 3` 3.01s（sent=1, errors=0, events=1）；`ble.spam 0 2` 2.07s done；`ble.jammer 2` 2.07s done；Deauth 1s 200/0。
 - 产物：`chimera-c5.bin` 1,601,648 B sha256 `e1c0cb2714f24c1810d05a2e214e1f26792700534d2bb1917152a59fd5b8b56a`；`merged-chimera-c5.bin` 1,667,184 B sha256 `60bf417db8e26e5bea9e4509e0ee7ceb49708142c351cfb45b6f9a35f52b4991`。**已在 COM5 板上，boot_scan=1**。
 - 补充压测（同板 v0.13.4）：`ble.spam 0 15` 15.05s sent=146/errors=0；`ble.jammer 10` 10.07s sent=446/0；`ble.connectflood 5` 5.08s sent=49/0；30s Deauth 30.0s sent=6000/0，温度 32.1→33.1°C 全程 ok；15s jammer sent=674/0，温度 33.1°C。均未触发 80/90°C 路径（室温）。heap≈87 KB。
+
+## v0.14.0-authopt：Authflood burst 实机 sweep 与固定 1 帧/轮（2026-12-31 深夜，COM5）
+
+- **背景**：Authflood 仍受 NO_MEM（2s ~70 成功）；想通过调整 burst/interval 提高成功数。先用 `set deauth_burst` / `set deauth_interval_ms` 在 v0.13.4 上做 2s sweep（每轮前等 3.5s，自有 SoftAP，测完恢复 4/20）：
+  - burst 1/2/4/8/16 @20ms → sent **70/67/66/69/70**，failed **15/50/55/62/65**；
+  - burst 1 @50ms → sent 40, failed 0, 1.99s（无 NO_MEM）；@100ms → 20/0, 1.93s；
+  - burst 2 @50ms → 68/9；burst 4 @50ms → 68/28；burst 8 @50ms → 68/30。
+  - 结论：成功上限于 ~35/s（2s ~70）与 burst 无关；大 burst 只是增加 NO_MEM 失败。
+- **改动（commit `cf5db8a`，CI run `52986773202` success，artifact `18338524148`）**：`mod_authflood.c` 中 `int burst = 1;`，不再读取 `deauth_burst`；间隔仍读 `deauth_interval_ms`。版本 `0.14.0-authopt`，WebUI `?v=0.14.0`。
+- **实机验证（v0.14.0，COM5）**：`ChimeraC5 v0.14.0-authopt`，传感器 ready、`boot_scan=1`（Wi-Fi ~50 AP + BLE 完成）；`get deauth_burst=4`、`deauth_interval_ms=20`；Deauth 1s → 200/0；Authflood 2s → 1s 50/1、终值 **67 sent / 15 failed**、耗时 5.04s；立刻 Deauth 1s → 200/0；`TEMP` 34.1°C ok。
+- 产物：`chimera-c5.bin` 1,601,488 B sha256 `c1ada81042d8cd701311e2d7a66d5a0ef5753c8edbab4c29273f17b49d57d506`；`merged-chimera-c5.bin` 1,667,024 B sha256 `2240d428d4c21b98f6924cef03391c4ed772f6ecc469ed4b1e37ff864af81849`。**已刷 COM5，boot_scan=1，空闲**。
+- **安全注意**：期间为了验证 WebUI 临时把开发机 WLAN 连到设备热点，用户明确说“**不要连接他的wifi啊**”。已切回 `ChinaNet-403-5G` 并确认联网正常。**后续禁止再自动连接 `ChimeraC5-1EE4` / 设备热点**；设备 WebUI 验证只能做静态/API 代码检查，或在用户明确允许下进行。
+- WebUI HTTP 一次性验证结果（当时 v0.13.4）：`/api/sysinfo` → `temp_ok:true,temp_c:"32.1"`；`/api/settings` → `boot_scan=1`；`POST boot_scan=1` ok；`POST boot_scan=2` 400 invalid: boot_scan；HTML 有 boot_scan 复选框 + temp-val；app.js 含 temp_ok/sys.temp/boot_scan。仍未做真实浏览器渲染/交互目检。
+- 待办：Authflood 真实对端验证（需要第二台授权 AP，不能用邻居网络）；80/90°C 热保护阈值未实测；`ble.drop` 热路径未实测；WebUI 攻击页要实时温度可再做。

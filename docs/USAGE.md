@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护，v0.13.4）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流，v0.14.0）
 
-> 适用版本：`0.13.4-thermal`（commit 见仓库 main 分支）
+> 适用版本：`0.14.0-authopt`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -289,11 +289,11 @@ EVT:task.state:{"tool":"ble.scan","state":"done"}
 - `wifi.probeflood`（主动，需 `--authorized`）：Probe Request 泛洪，每帧随机源 MAC + 随机/预设 SSID。
   `run wifi.probeflood [ch 1-13] [secs] [interval_ms 1-1000] [mode 0|1] --authorized`（默认 6 30 10 0）；WebUI 攻击页同卡片。
 - `wifi.authflood`（主动，需 `--authorized`）：向目标 AP 连发 Open System Authentication 帧（随机客户端 MAC）。
-  `run wifi.authflood <bssid> <ch> <2.4g|5g> [secs] --authorized`；每轮帧数与间隔沿用 `deauth_burst` / `deauth_interval_ms`。
+  `run wifi.authflood <bssid> <ch> <2.4g|5g> [secs] --authorized`；**v0.14.0 起每轮固定 1 帧**（实机 sweep 见 4.4.9；不再沿用 `deauth_burst`），间隔沿用 `deauth_interval_ms`。
 - 新增 NVS 设置（WebUI 设置页 / `get` / `set` 同步更新，共 19 项）：
   | 键 | 范围 | 默认 | 作用 |
   |---|---|---|---|
-  | `deauth_burst` | 1–32 | 4 | Deauth / Auth 泛洪每轮帧数 |
+| `deauth_burst` | 1–32 | 4 | Deauth 每轮帧数（Authflood v0.14.0 起固定 1 帧/轮，不受此项影响） |
   | `deauth_interval_ms` | 10–2000 | 20 | 每轮间隔 ms |
   | `deauth_reason` | 1–127 | 7 | Deauth reason code |
   | `beacon_interval_ms` | 10–1000 | 50 | CLI `run wifi.beacon <ch>` 未给间隔时的默认值 |
@@ -487,6 +487,31 @@ idf.py build
 - 产物：`chimera-c5.bin` 1,601,648 B（sha256 `e1c0cb2714f24c1810d05a2e214e1f26792700534d2bb1917152a59fd5b8b56a`）；`merged-chimera-c5.bin` 1,667,184 B（sha256 `60bf417db8e26e5bea9e4509e0ee7ceb49708142c351cfb45b6f9a35f52b4991`）。
 - 补充压测（v0.13.4，COM5）：`ble.spam 0 15` → 15.05s，sent=146 errors=0；`ble.jammer 10` → 10.07s，sent=446 errors=0；`ble.connectflood 5` → 5.08s，sent=49 errors=0；**30s Deauth** → 30.0s，终值 sent=6000 failed=0，温度 32.1→33.1°C 全程 `state:"ok"`；**15s jammer** → sent=674 errors=0，温度 33.1°C 不变，未触发降速。
 - 桌面软件 1.6.1 未改（不显示温度/不解析 `boot_scan`，多出的 JSON 字段不影响它）。
+
+### 4.4.9 v0.14.0 Authflood 每轮帧数优化（`0.14.0-authopt`，当前已刷）
+
+- **来源**：对 `deauth_burst` / `deauth_interval_ms` 做实机 sweep（COM5，v0.13.4，自有 SoftAP 目标，2s Authflood，每轮后等 3.5s 冷却；记录 `EVT:authflood.stat` 终值）：
+
+  | burst | interval | sent | failed | 任务耗时（含 NO_MEM 冷却） |
+  |---:|---:|---:|---:|---:|
+  | 1 | 10 ms | 68 | 49 | 5.04 s |
+  | **1** | **20 ms** | **70** | **15** | **4.98 s** |
+  | 1 | 50 ms | 40 | 0 | 1.99 s（未触发 NO_MEM） |
+  | 1 | 100 ms | 20 | 0 | 1.93 s |
+  | 2 | 20 ms | 67 | 50 | 4.99 s |
+  | 2 | 50 ms | 68 | 9 | 4.99 s |
+  | 4 | 20 ms（旧默认） | 66 | 55 | 4.99 s |
+  | 4 | 50 ms | 68 | 28 | 4.92 s |
+  | 8 | 20 ms | 69 | 62 | 5.00 s |
+  | 8 | 50 ms | 68 | 30 | 4.98 s |
+  | 16 | 20 ms | 70 | 65 | 5.06 s |
+
+- **结论**：2s 内成功帧数上限约 70（≈35/s，驱动 TX 资源上限）与 burst 基本无关；增大 burst 只会把更多帧撞在 `ESP_ERR_NO_MEM` 上（failed 15 → 65）。因此 v0.14.0 **Authflood 固定每轮 1 帧**，间隔仍取 `deauth_interval_ms`（默认 20ms）；`deauth_burst` 只影响 Deauth（默认仍 4 帧/20ms → 200 帧/s，不受本次改动影响）。
+- **改动**：`components/mod_authflood/mod_authflood.c` 中 `int burst = 1;`（替换读取 `sc.deauth_burst` 的逻辑，保留注释与 sweep 数据）；版本 `0.14.0-authopt`，WebUI 缓存串 `?v=0.14.0`。
+- **实机验证（v0.14.0，COM5）**：开机 `ChimeraC5 v0.14.0-authopt`，传感器 ready，`boot_scan=1` 自动扫描完成（Wi-Fi 约 50 AP + BLE done）；`deauth_burst=4, deauth_interval_ms=20` 未被改动；Deauth 1s → **200/0**；Authflood 2s → 1s 时 `sent=50, failed=1`，终值 **sent=67, failed=15**，耗时 5.04s（2s 发送 + 3s NO_MEM 冷却）；**刚结束立刻** Deauth 1s → **200/0**；`temp` 读数 34.1°C ok。
+- **CI**：commit `cf5db8a`，firmware-builds run `52986773202` success，artifact `18338524148`（1,892,446 B）；`chimera-c5.bin` 1,601,488 B（sha256 `c1ada81042d8cd701311e2d7a66d5a0ef5753c8edbab4c29273f17b49d57d506`）；`merged-chimera-c5.bin` 1,667,024 B（sha256 `2240d428d4c21b98f6924cef03391c4ed772f6ecc469ed4b1e37ff864af81849`），已刷入 COM5。
+
+> **WebUI 验证备注**：v0.13.4 曾一次性抓取到 `/api/sysinfo` 返回 `"temp_ok":true,"temp_c":"32.1"`，`/api/settings` 有 `boot_scan=1`，`POST boot_scan=1` → `{"ok":true}`、`boot_scan=2` → 400 `invalid: boot_scan`，HTML 含 `boot_scan` 复选框/`temp-val`，`app.js` 含 `temp_ok`/`sys.temp`/`boot_scan`。**用户要求之后不要再连接设备热点**；WebUI 后续验证只做静态/API 代码检查或在用户明确同意下进行。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

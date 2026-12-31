@@ -90,3 +90,4 @@
 - [x] v0.13.2-thermal：热保护扩展到 BLE 广播（spam/ibeacon/eddystone/connectflood/jammer），实机 v0.13.2 已刷、传感器 ready、BLE/Deauth 正常（80/90°C 路径未实测）；修复 `thermal_stop` 未初始化导致的 CI 失败。见 `docs/HANDOFF.md`
 - [x] v0.13.3-thermal：串口 `temp` 命令（`TEMP:{ok,temp_c,state}`）+ 攻击页热保护说明；40s 连续 Deauth 压测 8000 帧 0 失败（200 帧/秒），温度 32.1→33.1°C 全程 ok；已刷 COM5
 - [x] v0.13.4-thermal：`ble.drop` 接入热保护（所有主动工具覆盖完毕）；实机 v0.13.4 已刷、drop/spam/jammer/deauth 回归正常
+- [x] v0.14.0-authopt：Authflood burst/interval 实机 sweep（2s 成功上限 ~70 与 burst 无关；burst=4 失败 55 → burst=1 失败 15）；Authflood 固定每轮 1 帧（deauth_burst 只影响 Deauth）；实机 v0.14.0 已刷、Authflood 67/15（5.04s，含冷却）、前后 Deauth 200/0。详见 `docs/USAGE.md` 4.4.9
