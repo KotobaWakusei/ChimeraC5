@@ -96,3 +96,4 @@
 - [x] v0.15.0 热保护全覆盖验证：authflood、ble.spam、ble.jammer、ble.ibeacon、ble.eddystone、ble.connectflood、ble.drop 的 THROTTLE/STOP 均已实机验证（降速约 1/4；STOP 0 帧 + cancelled + `EVT:<tool>.thermal`）；阈值已恢复默认 80/90
 - [x] v0.15.1-webui：修复 stp_c 粘性 customValidity 阻塞设置表单提交；settings POST body 512→1024；补全 en/ja 热保护说明；静态审计（id/i18n/API 端点/表单字段一致性）全过；CI 成功但板子 COM5 消失未刷
 - [x] v0.15.2-webui：修复 WebUI/CLI 信道参数 uint8 截断（292→36）；温度 pill 颜色改为跟随可配置阈值；CI 成功（run 53001309931）；COM5 仍未恢复，v0.15.1/v0.15.2 待刷
+- [x] WebUI headless Edge + 本地 mock API 真实浏览器校验（2027-01-01，不连设备热点）：初始字段/温度色（85°C→rgb(255,179,71)）、stp_c 校验消息→改正清空→POST 成功、authflood 冷却显示均通过；JS 异常 0

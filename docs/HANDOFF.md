@@ -406,3 +406,9 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 静态审计重跑全部通过（`webui_audit.py`：HTML/id/i18n；esprima；tree-sitter）。
 - 产物：`chimera-c5.bin` 1,605,424 B sha256 `0c1072c4d1a8fb7557cdda0100191b0ba6193d3ffab0d6d92b30339df48d682e`；`merged` 1,670,960 B sha256 `358a51d901ca2dd82ea26b351140e03c466d1d64ec2c6bef50ae99cca4101c42`。已下载到 `C:\ProgramData\ChimeraC5\ci_v152`。
 - **COM5 仍不存在**（仅 COM4 CH340），v0.15.1 / v0.15.2 均未刷入；板上仍是 v0.15.0-thermalcfg。恢复后第一件事：刷 `ci_v152\merged-chimera-c5.bin` 并做 WebUI 实测（customValidity 修复、thr_c/stp_c 表单、温度颜色）。
+- **Headless Edge 真实浏览器校验（2027-01-01，本地 mock，不连设备热点）**：用 `C:\ProgramData\ChimeraC5\webui_cdp_test.py` 启本地 `127.0.0.1:8123` mock API + Edge `--headless=new --remote-debugging-port=9333` + CDP 执行 app.js：
+  - 初始：thr_c=80、stp_c=90、boot_scan=true；mock 温度 85.0 → `temp-val`=`85.0°C`，`style.color`=`rgb(255, 179, 71)`（≥80 橙、<90）。
+  - 设 thr_c=80/stp_c=70 派发 submit → `stp_c.validationMessage='stp_c must be > thr_c'`、`checkValidity()=false`；改 stp_c=85 派发 input → `validationMessage=''`、`checkValidity()=true`；再派发 submit → 实际 `POST /api/settings`，body 含 `thr_c=80&stp_c=85`，`#set-status`=“已保存（热点设置在射频空闲时立即生效；界面与 LED 设置已生效）”。
+  - `location.hash='#attack'`（mock authflood running/cooling/sent=50/failed=1）→ `st-authflood`=“冷却中… 50 / ✗1”，启动按钮 disabled，停止按钮可见；`st-deauth`/`st-blespam` 待机。
+  - Runtime.exceptionThrown / console error = 0。
+  - 结论：v0.15.1 的 sticky validation 修复、v0.15.2 的温度色阈值逻辑在真实浏览器引擎中通过；仍未在设备端（实际固件 + 实际 Wi-Fi）验证。

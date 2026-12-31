@@ -552,6 +552,11 @@ idf.py build
   - 静态审计重跑通过（esprima + tree-sitter + HTML/id/i18n/API 字段检查）。
   - 产物：`chimera-c5.bin` 1,605,424 B（sha256 `0c1072c4d1a8fb7557cdda0100191b0ba6193d3ffab0d6d92b30339df48d682e`）；`merged-chimera-c5.bin` 1,670,960 B（sha256 `358a51d901ca2dd82ea26b351140e03c466d1d64ec2c6bef50ae99cca4101c42`）；已下载到 `C:\ProgramData\ChimeraC5\ci_v152`。
   - **仍未刷入**：COM5 一直未恢复（系统只有 COM4），板上仍是 v0.15.0；恢复后应刷 v0.15.2 并补做 WebUI 实测。
+- **Headless Edge 浏览器校验（本地 mock API，2027-01-01，不连接设备热点）**：本地 HTTP mock 提供 settings / sysinfo / results / attack status 等接口，Edge `--headless=new` + CDP 真实执行 app.js：
+  - 初始 settings 渲染：`thr_c=80, stp_c=90, boot_scan=true`；mock sysinfo 温度 85.0 → 顶栏显示 `85.0°C`，颜色为 `rgb(255, 179, 71)`（≥thr_c 80 橙色、<stp_c 90，验证温度色跟随设置的阈值）。
+  - **sticky customValidity 修复验证**：设 `thr_c=80, stp_c=70` 并派发 submit → `stp_c.validationMessage = 'stp_c must be > thr_c'`；把 stp_c 改为 85 并派发 input → `validationMessage=''`、`form.checkValidity()=true`；再次提交 → 真实发出 `POST /api/settings`，请求体含 `thr_c=80&stp_c=85`，状态显示“已保存…”（若有旧 v0.15.0 的粘性 bug，这里会卡在 `reportValidity()` 不发请求）。
+  - **冷却显示验证**：切到 `#attack`（mock `authflood.running=true, cooling=true, sent=50, failed=1`）→ `st-authflood` 文本为 `冷却中… 50 / ✗1`，authflood 启动按钮 disabled、停止按钮可见。
+  - 全程 `Runtime.exceptionThrown` / console error = **0**；说明新 WebUI JS 在真实 Chromium 引擎中无运行时异常。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
