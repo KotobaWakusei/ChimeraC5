@@ -361,3 +361,22 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 实机（已刷 v0.14.1，COM5）：`ver=0.14.1-authopt`，传感器 ready、`boot_scan=1`（Wi-Fi 约 50 AP + BLE done）；Authflood 2s 时间线：1.06s `stat 50/1` → 1.98s `stat 65/16` → `cooling start ms=3000` → 4.98s `cooling done` → `task.state done`；随后 Deauth 1s = **200/0**；`TEMP` 33.1°C ok。
 - 产物：`chimera-c5.bin` 1,601,840 B sha256 `3425e593bca4395e9732acd4a7a72ac5d3b79ec185ce05d96496b95f394177ce`；`merged-chimera-c5.bin` 1,667,376 B sha256 `695dd849c8c7e2c81282c81a4fb8c138566a6e164f8968973c33d5ea7ec91985`。**已在 COM5 板上，boot_scan=1，空闲**。
 - 用户要求：不要连接设备热点。本轮仅用串口验证，未触碰 WLAN。
+
+## v0.15.0-thermalcfg：可配置热保护阈值 + THROTTLE/STOP 路径实机验证（2026-12-31 深夜，COM5）
+
+- 背景：80/90°C 写死在 sysmon_thermal_guard，室温只到 33°C，降速/中止路径一直未实测。改为设置项后可调，也可用低阈值实测路径。
+- commit `d0cbf3e`（CI run `52989050225` **success**，artifact `18338539110`）：
+  - `chimera_settings_t` 新增 `thermal_throttle`（键 `thr_c`，20–100，默认 80）与 `thermal_stop`（键 `stp_c`，21–110，默认 90，须 > thr_c）；load/save/sanitize。
+  - `cmd_bus.c`：`get/set thr_c`、`stp_c`（范围校验 + `stp_c must be > thr_c`）。
+  - `sysmon.c`：`sysmon_start()` 读取设置并缓存 `s_thr_c/s_stp_c`；`sysmon_thermal_guard()` 用变量阈值（thr、stp、stp-50、thr-50 滞回）；CMake REQUIRES `chimera_settings`。修改阈值**重启后生效**。
+  - `webui.c`：`/api/settings` 增 `thr_c/stp_c` 字段；POST 校验范围与交叉条件 `stp_c<=thr_c` → bad。`index.html` 新「热保护（重启后生效）」分组两个 number 输入；`app.js` fillForm/buildFormBody/i18n（zh/en/ja）与提交前交叉校验。
+  - 版本 `0.15.0-thermalcfg`，WebUI `?v=0.15.0`。
+- 实机（已刷 v0.15.0，COM5）：
+  - 默认 `get thr_c=80, stp_c=90`。
+  - **THROTTLE**：`set thr_c 31`、`set stp_c 110` → `reboot`（boot_scan=1 自动扫描 57 AP + BLE done）→ `temp` = `TEMP:{"ok":true,"temp_c":32.1,"state":"throttle"}`；`run wifi.deauth ... 2` → `sent=100, failed=0`，耗时 1.94s（正常 2s 为 400 帧；降速后约 50 帧/秒，步进 20→80ms 生效）。
+  - **STOP**：`set thr_c 20`、`set stp_c 21` → `reboot`（50 AP + BLE done）→ `temp` = `state:"stop"`；`run wifi.deauth ... 2` → `EVT:deauth.stat:{"sent":0,"failed":0}`、`EVT:deauth.thermal:{"state":"stopped"}`、`EVT:task.state:{"tool":"wifi.deauth","state":"cancelled"}`（首轮发送前中止）。
+  - 恢复：`set stp_c 90`、`set thr_c 80` → reboot → get `thr_c=80 stp_c=90 boot_scan=1`；`temp` = `TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`。当前阈值已恢复默认。
+  - CLI 拒绝验证（thr_c=80 时）：`set stp_c 70` → refused: stp_c must be > thr_c；`set thr_c 101` → refused invalid thr_c；`set stp_c 10` → refused invalid stp_c。
+  - **注意顺序**：从 (20,70) 恢复到 (80,90) 时先 `set stp_c 90` 再 `set thr_c 80` 才可（先设 thr_c 80 会与旧 stp_c 70 冲突被拒）；文档已写明。脚本第一次恢复顺序写反导致板子临时停在 20/70（state=throttle），已按正确顺序恢复并重启确认。
+- 产物：`chimera-c5.bin` 1,604,528 B sha256 `c5f3e969c084eb2b10dd98b8e7cc39d807f840a02554749ced649ff9e687778a`；`merged-chimera-c5.bin` 1,670,064 B sha256 `75cc61304246ddd646d632e313d2d922d5d6639de2553e3cf78a34bb26228f0b`。**已刷 COM5（boot_scan=1，热阈值 80/90，空闲）**。
+- 未做：新 WebUI 分组浏览器目检（用户禁止再连设备热点）；authflood/BLE 在 THROTTLE/STOP 下未单独测（共用同一 guard；deauth 已验证）。

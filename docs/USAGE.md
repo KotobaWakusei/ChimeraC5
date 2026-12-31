@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流，v0.14.1）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值，v0.15.0）
 
-> 适用版本：`0.14.1-authopt`（commit 见仓库 main 分支）
+> 适用版本：`0.15.0-thermalcfg`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -513,6 +513,24 @@ idf.py build
 - **v0.14.1-authopt（commit `4ac4ae1`，CI run `52987817260` success，artifact `18339806113`，当前已刷）**：Authflood 冷却可观测化。`/api/attack/status` 的 `authflood` 新增 `"cooling":true|false`；冷却开始/结束打印 `EVT:authflood.cooling:{"state":"start","ms":3000}` / `{"state":"done"}`；WebUI 攻击页在冷却期间显示「冷却中… N」（zh/en/ja，`atk.st.cooling`）。实机：`authflood 2s` → 1.06s `50/1`、1.98s `65/16` → `cooling start` → 4.98s `cooling done` + `task.state done`（3.0s 冷却）；随后 Deauth 1s → 200/0；`TEMP` 33.1°C ok。产物：`chimera-c5.bin` 1,601,840 B（sha256 `3425e593bca4395e9732acd4a7a72ac5d3b79ec185ce05d96496b95f394177ce`）；`merged-chimera-c5.bin` 1,667,376 B（sha256 `695dd849c8c7e2c81282c81a4fb8c138566a6e164f8968973c33d5ea7ec91985`）。
 
 > **WebUI 验证备注**：v0.13.4 曾一次性抓取到 `/api/sysinfo` 返回 `"temp_ok":true,"temp_c":"32.1"`，`/api/settings` 有 `boot_scan=1`，`POST boot_scan=1` → `{"ok":true}`、`boot_scan=2` → 400 `invalid: boot_scan`，HTML 含 `boot_scan` 复选框/`temp-val`，`app.js` 含 `temp_ok`/`sys.temp`/`boot_scan`。**用户要求之后不要再连接设备热点**；WebUI 后续验证只做静态/API 代码检查或在用户明确同意下进行。
+
+### 4.4.10 v0.15.0 可配置热保护阈值与阈值实测（`0.15.0-thermalcfg`，当前已刷）
+
+- **背景**：v0.13.x 的 80°C/90°C 热阈值写死在 `sysmon_thermal_guard()`，室温压测无法验证降速/中止路径。v0.15.0 把阈值做成设置项，既能由用户按环境调节，也能用低阈值实机验证两条路径。
+- **设置项（NVS + `/api/settings` JSON + CLI `get/set`，WebUI「设置 → 热保护（重启后生效）」分组）**：
+  | 键 | 范围 | 默认 | 说明 |
+  |---|---|---|---|
+  | `thr_c` | 20–100 °C | 80 | ≥ 此温度进入 THROTTLE（Wi-Fi/BLE 主动工具轮间隔 ×4） |
+  | `stp_c` | 21–110 °C | 90 | ≥ 此温度 STOP（安全结束任务，EVT:thermal + cancelled）；须 > `thr_c` |
+  - 修改保存后 **重启生效**（sysmon 在 `sysmon_start()` 读取并缓存阈值）；`sysmon_thermal_guard()` 用变量阈值 + 原有滞回（STOP 解除 < stop−5°C；正常回 OK < throttle−5°C）。
+  - CLI 同时增大两个值时请先 `set stp_c` 再 `set thr_c`（例如从 20/70 恢复到 80/90：先 `set stp_c 90`，再 `set thr_c 80`），否则会因 `stp_c must be > thr_c` 被拒绝。WebUI 表单一次性提交两个字段无此限制。
+  - 非法输入实机验证：`set stp_c 70`（thr_c=80 时）→ `refused: stp_c must be > thr_c`；`set thr_c 101` → `refused: invalid thr_c (20-100)`；`set stp_c 10` → `refused: invalid stp_c (21-110)`。
+- **降速路径实机验证（THROTTLE）**：设置 `thr_c=31, stp_c=110` 并重启（芯片约 32.1°C → ≥31 且 <110）→ `temp` 返回 `TEMP:{"ok":true,"temp_c":32.1,"state":"throttle"}`；Deauth 2s（burst4/20ms）→ `EVT:deauth.stat` 终值 **sent=100, failed=0**，耗时 1.94s（对比正常 2s 400 帧；步进变为 80ms → 约 50 帧/秒），证明间隔 ×4 生效。
+- **中止路径实机验证（STOP）**：设置 `thr_c=20, stp_c=21` 并重启（温度 ≥21 → STOP）→ `temp` 返回 `state:"stop"`；立即 `run wifi.deauth ... 2 --authorized` → `EVT:deauth.stat:{"sent":0,"failed":0}`、`EVT:deauth.thermal:{"state":"stopped"}`、`EVT:task.state:{"tool":"wifi.deauth","state":"cancelled"}`（在首轮发送前即安全中止并恢复）。
+- **恢复默认值**：测试后已执行 `set stp_c 90`、`set thr_c 80` → 重启 → `get` 得 `thr_c=80, stp_c=90, boot_scan=1`，`temp` 返回 `TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`。**当前板子阈值已恢复为默认 80/90**。
+- **改动文件**：`chimera_settings.h/.c`（`thermal_throttle/thermal_stop`，NVS 键 `thr_c/stp_c`，默认 80/90，校验 stop>throttle）；`cmd_bus.c`（`get/set thr_c/stp_c` 与范围/交叉校验）；`sysmon.c`（启动读设置、guard 用变量阈值、CMake 加 `chimera_settings`）；`webui.c`（`/api/settings` 增 `thr_c/stp_c` 字段与 POST 校验 `stp_c<=thr_c`）；`index.html` + `app.js`（新分组与两个数字输入、三语 i18n、表单校验）；版本 `0.15.0-thermalcfg`，WebUI 缓存串 `?v=0.15.0`。
+- **CI/产物**：commit `d0cbf3e`，firmware-builds run `52989050225` success，artifact `18338539110`；`chimera-c5.bin` 1,604,528 B（sha256 `c5f3e969c084eb2b10dd98b8e7cc39d807f840a02554749ced649ff9e687778a`）；`merged-chimera-c5.bin` 1,670,064 B（sha256 `75cc61304246ddd646d632e313d2d922d5d6639de2553e3cf78a34bb26228f0b`）。已刷 COM5 并实测。
+- 未做：新 WebUI 热保护分组的浏览器目检；`authflood` 在 THROTTLE/STOP 下未单独实测（同一 guard 调用逻辑，deauth 已验证）；`ble.*` 在 THROTTLE/STOP 下未单独实测。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
