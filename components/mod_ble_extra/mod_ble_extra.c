@@ -204,7 +204,7 @@ static int drop_conn_cb(struct ble_gap_event *event, void *arg)
 }
 
 /* ble.drop：发现可连接设备 → 连接 → 约 150ms 后主动断开 → 下一个目标，循环 */
-static void drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
+static bool drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
 {
     int64_t end_us = secs ? (esp_timer_get_time() + (int64_t)secs * 1000000LL) : 0;
     int idx = 0;
@@ -226,6 +226,11 @@ static void drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
     cp.supervision_timeout = 0x0100; /* 2.56s */
 
     while (!s_cancel && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        /* 热保护（v0.13.4）：>=90°C 停止 drop 循环；>=80°C 只延长每次空闲等待，不改变扫描/连接流程 */
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            goto out;
+        }
         if (s_drop_count == 0) {
             if (!disc_on) {
                 int rc = ble_gap_disc(own_addr_type, BLE_HS_FOREVER, &dp, drop_disc_cb, NULL);
@@ -238,7 +243,7 @@ static void drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
                     vTaskDelay(pdMS_TO_TICKS(200));
                 }
             }
-            vTaskDelay(pdMS_TO_TICKS(100));
+            vTaskDelay(pdMS_TO_TICKS(100 * ((th == SYSMON_THERMAL_THROTTLE) ? 4 : 1)));
             continue;
         }
         if (disc_on) {
@@ -320,6 +325,18 @@ static void drop_flood_loop(uint8_t own_addr_type, uint16_t secs)
         (void)wait_flag(&s_drop_conn_active, false, 300);
     }
     s_drop_conn_active = false;
+    return false;
+
+out:
+    if (disc_on) {
+        (void)ble_gap_disc_cancel();
+    }
+    if (s_drop_conn_active) {
+        (void)ble_gap_terminate(s_drop_conn, BLE_ERR_REM_USER_CONN_TERM);
+        (void)wait_flag(&s_drop_conn_active, false, 300);
+        s_drop_conn_active = false;
+    }
+    return true;
 }
 
 static void extra_task(void *arg)
@@ -353,7 +370,7 @@ static void extra_task(void *arg)
     }
 
     if (mode == MOD_BLE_EXTRA_DROP) {
-        drop_flood_loop(own_addr_type, s_secs);
+        thermal_stop = drop_flood_loop(own_addr_type, s_secs);
         goto finish;
     }
 
