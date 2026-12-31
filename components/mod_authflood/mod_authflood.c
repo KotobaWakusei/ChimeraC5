@@ -122,7 +122,14 @@ static void authflood_task(void *arg)
 
     chimera_settings_t sc;
     chimera_settings_load(&sc);
-    int burst = (sc.deauth_burst >= 1 && sc.deauth_burst <= 32) ? sc.deauth_burst : 4;
+    /*
+     * v0.14.0 实机 sweep（ESP32-C5，2s Authflood）：
+     *   burst 1/2/4/8/16 @20ms → sent 70/67/66/69/70，failed 15/50/55/62/65
+     *   burst 1 @50ms → sent 40, failed 0（无冷却，2s 整）
+     * 成功帧数上限与 burst 无关（驱动 TX 资源限制约 35/s，2s 约 70 帧），但大 burst 只会
+     * 把更多帧撞在 NO_MEM 上。Authflood 固定每轮 1 帧，间隔仍取 deauth_interval_ms。
+     */
+    int burst = 1;
     uint16_t interval = (sc.deauth_interval_ms >= 10) ? sc.deauth_interval_ms : 20;
 
     uint8_t frame[30];
