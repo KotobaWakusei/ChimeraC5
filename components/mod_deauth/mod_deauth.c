@@ -15,6 +15,7 @@
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "radio_core.h"
+#include "sysmon.h"
 
 #define DEAUTH_TASK_STACK 3072
 #define DEAUTH_TASK_PRIO  5
@@ -149,8 +150,15 @@ static void deauth_task(void *arg)
     bool any_ok = false;
     int zero_rounds = 0;
     esp_err_t fatal_err = ESP_OK;
+    bool thermal_stop = false;
 
     while (!s_cancel && band_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        /* 热保护（v0.13）：>=80°C 降速（间隔 x4），>=90°C 中止任务，避免飘红灯时继续满载 */
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            thermal_stop = true;
+            break;
+        }
         int round_ok = 0;
         for (int i = 0; i < burst; i++) {
             err = esp_wifi_80211_tx(WIFI_IF_AP, frame, sizeof(frame), true);
@@ -191,9 +199,10 @@ static void deauth_task(void *arg)
         }
         /* 固定节拍：下一轮在 interval 后；若本轮发送已经超时，则从现在重新计时，不追帧突发 */
         now = esp_timer_get_time();
-        next_tx_us += interval_us;
+        int64_t step_us = interval_us * ((th == SYSMON_THERMAL_THROTTLE) ? 4 : 1);
+        next_tx_us += step_us;
         if (next_tx_us <= now) {
-            next_tx_us = now + interval_us;
+            next_tx_us = now + step_us;
         }
         if (end_us != 0 && next_tx_us >= end_us) {
             break;
@@ -209,7 +218,10 @@ static void deauth_task(void *arg)
     }
     stats_print();
 
-    bool cancelled = s_cancel;
+    if (thermal_stop) {
+        printf("EVT:deauth.thermal:{\"state\":\"stopped\"}\n");
+    }
+    bool cancelled = s_cancel || thermal_stop;
     /* 恢复默认 SoftAP（切回 2.4G + 设置里的 AP 信道） */
     if (s_band != 0 || s_channel != 0) {
         (void)radio_core_restore_default_ap();

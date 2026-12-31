@@ -1,12 +1,16 @@
 #include "sysmon.h"
 
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "driver/temperature_sensor.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
@@ -20,6 +24,52 @@ static const char *TAG = "sysmon";
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static sysmon_info_t s_info;
 static TaskHandle_t s_task = NULL;
+static temperature_sensor_handle_t s_tsens = NULL;
+static bool s_tsens_ready = false;
+static bool s_tsens_tried = false;
+
+/* 芯片内置温度传感器：装一次、常开，sysmon 每秒读一次（读不到返回 INT16_MIN 表示 N/A）。
+ * 量程按 ESP-IDF 文档示例取 20~110°C（C5 传感器支持范围较宽）；读数主要用于攻击时的
+ * 热降频保护与 WebUI 顶栏温度显示。 */
+static void temp_sensor_ensure(void)
+{
+    if (s_tsens_tried) {
+        return;
+    }
+    s_tsens_tried = true;
+    temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 110);
+    esp_err_t err = temperature_sensor_install(&cfg, &s_tsens);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "temperature sensor install failed: %s", esp_err_to_name(err));
+        s_tsens = NULL;
+        return;
+    }
+    err = temperature_sensor_enable(s_tsens);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "temperature sensor enable failed: %s", esp_err_to_name(err));
+        (void)temperature_sensor_uninstall(s_tsens);
+        s_tsens = NULL;
+        return;
+    }
+    s_tsens_ready = true;
+    ESP_LOGI(TAG, "temperature sensor ready (range 20~110C)");
+}
+
+static int16_t read_temp_c_x10(void)
+{
+    if (!s_tsens_ready || s_tsens == NULL) {
+        return INT16_MIN;
+    }
+    float c = 0.0f;
+    if (temperature_sensor_get_celsius(s_tsens, &c) != ESP_OK) {
+        return INT16_MIN;
+    }
+    int v = (int)(c * 10.0f + (c >= 0.0f ? 0.5f : -0.5f));
+    if (v < -400 || v > 1500) {
+        return INT16_MIN;
+    }
+    return (int16_t)v;
+}
 
 static void fill_mem(sysmon_info_t *cur)
 {
@@ -35,6 +85,7 @@ static void fill_mem(sysmon_info_t *cur)
     } else {
         cur->mem_used_pct = 0;
     }
+    cur->temp_c_x10 = INT16_MIN;
 }
 
 static uint8_t calc_cpu_pct(void)
@@ -90,8 +141,10 @@ static void sysmon_task(void *arg)
 
         sysmon_info_t cur;
         memset(&cur, 0, sizeof(cur));
+        temp_sensor_ensure();
         cur.cpu_pct = calc_cpu_pct();
         fill_mem(&cur);
+        cur.temp_c_x10 = read_temp_c_x10();
 
         portENTER_CRITICAL(&s_lock);
         s_info = cur;
@@ -134,4 +187,55 @@ void sysmon_get(sysmon_info_t *out)
     portENTER_CRITICAL(&s_lock);
     *out = s_info;
     portEXIT_CRITICAL(&s_lock);
+}
+
+sysmon_thermal_action_t sysmon_thermal_guard(int16_t *temp_c_x10)
+{
+    static int s_level = -1; /* -1 未初始化, 0 ok, 1 throttle, 2 stop */
+    int16_t t;
+    portENTER_CRITICAL(&s_lock);
+    t = s_info.temp_c_x10;
+    portEXIT_CRITICAL(&s_lock);
+    if (temp_c_x10 != NULL) {
+        *temp_c_x10 = t;
+    }
+    sysmon_thermal_action_t action = SYSMON_THERMAL_OK;
+    if (t == INT16_MIN) {
+        s_level = -1;
+        return action;
+    }
+    int c = (int)t; /* 0.1°C 单位 */
+    if (s_level == 2) {
+        /* 已因过热中止：只有明显降温（<85°C）才解除，避免抖动 */
+        if (c < 850) {
+            s_level = c >= 800 ? 1 : 0;
+        } else {
+            s_level = 2;
+        }
+    } else if (c >= 900) {
+        s_level = 2;
+    } else if (c >= 800) {
+        s_level = 1;
+    } else if (c < 750 || s_level < 0) {
+        s_level = 0;
+    } else if (s_level == 0 && c < 800) {
+        s_level = 0;
+    }
+    if (s_level == 2) {
+        action = SYSMON_THERMAL_STOP;
+    } else if (s_level == 1) {
+        action = SYSMON_THERMAL_THROTTLE;
+    }
+    static int s_printed = -1;
+    if (s_level != s_printed) {
+        s_printed = s_level;
+        if (s_level == 0) {
+            printf("EVT:thermal:{\"temp\":%d.%d,\"state\":\"ok\"}\n", c / 10, abs(c % 10));
+        } else if (s_level == 1) {
+            printf("EVT:thermal:{\"temp\":%d.%d,\"state\":\"throttle\"}\n", c / 10, abs(c % 10));
+        } else {
+            printf("EVT:thermal:{\"temp\":%d.%d,\"state\":\"stop\"}\n", c / 10, abs(c % 10));
+        }
+    }
+    return action;
 }

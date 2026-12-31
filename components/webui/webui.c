@@ -277,16 +277,19 @@ static esp_err_t sysinfo_get(httpd_req_t *req)
 {
     sysmon_info_t m;
     sysmon_get(&m);
-    char buf[320];
+    char buf[400];
+    int temp_x10 = (int)m.temp_c_x10;
+    bool temp_ok = (m.temp_c_x10 != INT16_MIN);
     int n = snprintf(buf, sizeof(buf),
                      "{\"cpu\":%u,\"mem_used\":%u,\"mem_total\":%lu,\"mem_free\":%lu,"
                      "\"heap_free\":%lu,\"heap_min\":%lu,\"largest\":%lu,"
-                     "\"uptime\":%lu,\"tasks\":%u,\"cpu_mhz\":%d}",
+                     "\"uptime\":%lu,\"tasks\":%u,\"cpu_mhz\":%d,\"temp_ok\":%s,\"temp_c\":\"%d.%d\"}",
                      (unsigned)m.cpu_pct, (unsigned)m.mem_used_pct,
                      (unsigned long)m.mem_total, (unsigned long)m.mem_free,
                      (unsigned long)m.heap_free, (unsigned long)m.heap_min,
                      (unsigned long)m.largest_block, (unsigned long)m.uptime_s,
-                     (unsigned)m.task_count, CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ);
+                     (unsigned)m.task_count, CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ,
+                     temp_ok ? "true" : "false", temp_x10 / 10, abs(temp_x10 % 10));
     if (n <= 0 || n >= (int)sizeof(buf)) {
         return httpd_resp_send_500(req);
     }

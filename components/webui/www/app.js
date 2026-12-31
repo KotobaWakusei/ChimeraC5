@@ -12,6 +12,7 @@
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · 仅限授权网络',
       'nav.scan': '扫描', 'nav.ble': '蓝牙', 'nav.settings': '设置', 'nav.about': '关于',
       'sys.cpu': 'CPU', 'sys.mem': '内存', 'sys.up': '运行',
+      'sys.temp': '温度',
       'scan.start': '扫描 Wi-Fi（2.4G + 5G）', 'scan.stop': '停止',
       'scan.idle': '就绪', 'scan.starting': '正在启动扫描…',
       'scan.running': '扫描中…（切 5 GHz 时热点会短暂断开）', 'scan.done': '扫描完成',
@@ -92,6 +93,7 @@
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · Authorized networks only',
       'nav.scan': 'Scan', 'nav.ble': 'Bluetooth', 'nav.settings': 'Settings', 'nav.about': 'About',
       'sys.cpu': 'CPU', 'sys.mem': 'RAM', 'sys.up': 'Uptime',
+      'sys.temp': 'Temp',
       'scan.start': 'Scan Wi-Fi (2.4G + 5G)', 'scan.stop': 'Stop',
       'scan.idle': 'Ready', 'scan.starting': 'Starting scan…',
       'scan.running': 'Scanning… (AP drops briefly while switching to 5 GHz)', 'scan.done': 'Scan complete',
@@ -172,6 +174,7 @@
       'brand.tag': 'ESP32-C5 · Wi-Fi 2.4/5G + BLE · 認可ネットワーク専用',
       'nav.scan': 'スキャン', 'nav.ble': 'Bluetooth', 'nav.settings': '設定', 'nav.about': '情報',
       'sys.cpu': 'CPU', 'sys.mem': 'メモリ', 'sys.up': '稼働',
+      'sys.temp': '温度',
       'scan.start': 'Wi-Fi スキャン（2.4G + 5G）', 'scan.stop': '停止',
       'scan.idle': '待機', 'scan.starting': 'スキャン開始中…',
       'scan.running': 'スキャン中…（5 GHz 切替中は AP が一時切断）', 'scan.done': 'スキャン完了',
@@ -329,6 +332,17 @@
       $('cpu-val').textContent = d.cpu + '%';
       $('mem-val').textContent = d.mem_used + '%';
       $('up-val').textContent = fmtUptime(d.uptime);
+      const tv = $('temp-val');
+      if (tv) {
+        if (d.temp_ok) {
+          tv.textContent = d.temp_c + '°C';
+          const tc = Number(d.temp_c);
+          tv.style.color = tc >= 80 ? '#ff6b6b' : (tc >= 65 ? '#ffb347' : '');
+        } else {
+          tv.textContent = 'N/A';
+          tv.style.color = '';
+        }
+      }
       setMeterBar($('cpu-bar'), d.cpu);
       setMeterBar($('mem-bar'), d.mem_used);
       $('sysbar').classList.remove('offline');

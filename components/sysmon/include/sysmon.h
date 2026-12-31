@@ -26,6 +26,7 @@ typedef struct {
     uint32_t heap_min;       /* 启动以来历史最低空闲堆（字节） */
     uint32_t largest_block;  /* 内部 RAM 最大连续可分配块（字节） */
     uint32_t uptime_s;       /* 开机时长（秒） */
+    int16_t  temp_c_x10;     /* 芯片温度 * 10（°C）；INT16_MIN = 传感器不可用或读取失败 */
 } sysmon_info_t;
 
 /* 启动采样任务（幂等）。 */
@@ -33,6 +34,22 @@ esp_err_t sysmon_start(void);
 
 /* 取最近一次采样快照；若采样任务未启动则现场计算一次内存数据（cpu=0）。 */
 void sysmon_get(sysmon_info_t *out);
+
+/*
+ * 热保护（供主动攻击工具在循环里调用）：
+ *   >= 80°C → THROTTLE（降速：加长轮间隔）
+ *   >= 90°C → STOP（中止任务）
+ *   回落到 75°C 以下恢复 OK。状态变化时打印
+ *   EVT:thermal:{"temp":xx.x,"state":"ok|throttle|stop"}。
+ * 温度传感器不可用时恒为 OK。*temp_c_x10 可传 NULL。
+ */
+typedef enum {
+    SYSMON_THERMAL_OK = 0,
+    SYSMON_THERMAL_THROTTLE,
+    SYSMON_THERMAL_STOP,
+} sysmon_thermal_action_t;
+
+sysmon_thermal_action_t sysmon_thermal_guard(int16_t *temp_c_x10);
 
 #ifdef __cplusplus
 }

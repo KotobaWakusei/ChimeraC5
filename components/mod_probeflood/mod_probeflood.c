@@ -14,6 +14,7 @@
 
 #include "chimera_radio.h"
 #include "radio_core.h"
+#include "sysmon.h"
 
 #define PROBEFLOOD_TASK_STACK 3072
 #define PROBEFLOOD_TASK_PRIO  5
@@ -161,6 +162,7 @@ static void probeflood_task(void *arg)
     int consecutive_fail = 0;
     bool any_ok = false;
     esp_err_t fatal_err = ESP_OK;
+    bool thermal_stop = false;
 
     int64_t start_us = esp_timer_get_time();
     int64_t end_us = s_secs ? (start_us + (int64_t)s_secs * 1000000LL) : 0;
@@ -168,6 +170,11 @@ static void probeflood_task(void *arg)
     int64_t next_tx_us = start_us;
 
     while (!s_cancel && ch_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            thermal_stop = true;
+            break;
+        }
         if (s_mode == 1) {
             const char *name = s_preset_ssids[idx % PRESET_COUNT];
             ssid_len = (uint8_t)strlen(name);
@@ -201,9 +208,10 @@ static void probeflood_task(void *arg)
             next_stat_us = now + 1000000LL;
         }
         /* 固定节拍：间隔从上一次计划时刻累加；超时则从现在重新排，不补发积压帧 */
-        next_tx_us += interval_us;
+        int64_t step_us = interval_us * ((th == SYSMON_THERMAL_THROTTLE) ? 4 : 1);
+        next_tx_us += step_us;
         if (next_tx_us <= now) {
-            next_tx_us = now + interval_us;
+            next_tx_us = now + step_us;
         }
         if (end_us != 0 && next_tx_us >= end_us) {
             break;
@@ -217,7 +225,10 @@ static void probeflood_task(void *arg)
         printf("EVT:probeflood.unsupported:{\"err\":\"%s\"}\n", esp_err_to_name(fatal_err));
     }
     stats_print();
-    bool cancelled = s_cancel;
+    if (thermal_stop) {
+        printf("EVT:probeflood.thermal:{\"state\":\"stopped\"}\n");
+    }
+    bool cancelled = s_cancel || thermal_stop;
     (void)radio_core_restore_default_ap();
 
     portENTER_CRITICAL(&s_lock);

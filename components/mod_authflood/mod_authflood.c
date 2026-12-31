@@ -16,6 +16,7 @@
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "radio_core.h"
+#include "sysmon.h"
 
 #define AUTHFLOOD_TASK_STACK 3072
 #define AUTHFLOOD_TASK_PRIO  5
@@ -139,8 +140,14 @@ static void authflood_task(void *arg)
     esp_err_t fatal_err = ESP_OK;
     uint32_t nomem_backoff_ms = 0;
     bool had_nomem = false;
+    bool thermal_stop = false;
 
     while (!s_cancel && band_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            thermal_stop = true;
+            break;
+        }
         int round_ok = 0;
         bool round_nomem = false;
         for (int i = 0; i < burst; i++) {
@@ -217,6 +224,9 @@ static void authflood_task(void *arg)
         }
         now = esp_timer_get_time();
         int64_t step_us = interval_us + (int64_t)nomem_backoff_ms * 1000LL;
+        if (th == SYSMON_THERMAL_THROTTLE) {
+            step_us *= 4;
+        }
         next_tx_us += step_us;
         if (next_tx_us <= now) {
             next_tx_us = now + step_us;
@@ -234,6 +244,9 @@ static void authflood_task(void *arg)
         printf("EVT:authflood.unsupported:{\"err\":\"%s\"}\n", esp_err_to_name(fatal_err));
     }
     stats_print();
+    if (thermal_stop) {
+        printf("EVT:authflood.thermal:{\"state\":\"stopped\"}\n");
+    }
 
     /*
      * NO_MEM 冷却（实机 v0.12.0/v0.12.1 发现）：Authflood 在 NO_MEM 结束后立刻跑
@@ -249,7 +262,7 @@ static void authflood_task(void *arg)
 
     (void)radio_core_restore_default_ap();
 
-    bool cancelled = s_cancel;
+    bool cancelled = s_cancel || thermal_stop;
     /* 先清本任务的退出状态，再释放 busy；旧任务不再在释放 busy 后写共享变量（防 stop/start 竞争） */
     portENTER_CRITICAL(&s_lock);
     s_st.running = false;

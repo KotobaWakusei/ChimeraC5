@@ -15,6 +15,7 @@
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "radio_core.h"
+#include "sysmon.h"
 
 #define BEACON_TASK_STACK 3072
 #define BEACON_TASK_PRIO  5
@@ -224,6 +225,7 @@ static void beacon_task(void *arg)
     int consecutive_fail = 0;
     bool any_ok = false;
     esp_err_t fatal_err = ESP_OK;
+    bool thermal_stop = false;
 
     for (int i = 0; i < BEACON_POOL_SIZE; i++) {
         s_pool[i].used = false;
@@ -237,6 +239,11 @@ static void beacon_task(void *arg)
     int64_t next_tx_us = start_us;
 
     while (!s_cancel && ch_ok && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            thermal_stop = true;
+            break;
+        }
         beacon_slot_t *slot = &s_pool[slot_idx];
         if (!slot->used) {
             if (mode == 1) {
@@ -280,9 +287,10 @@ static void beacon_task(void *arg)
             stats_print();
             next_stat_us = now + 1000000LL;
         }
-        next_tx_us += interval_us;
+        int64_t step_us = interval_us * ((th == SYSMON_THERMAL_THROTTLE) ? 4 : 1);
+        next_tx_us += step_us;
         if (next_tx_us <= now) {
-            next_tx_us = now + interval_us;
+            next_tx_us = now + step_us;
         }
         if (end_us != 0 && next_tx_us >= end_us) {
             break;
@@ -296,7 +304,10 @@ static void beacon_task(void *arg)
         printf("EVT:beacon.unsupported:{\"err\":\"%s\"}\n", esp_err_to_name(fatal_err));
     }
     stats_print();
-    bool cancelled = s_cancel;
+    if (thermal_stop) {
+        printf("EVT:beacon.thermal:{\"state\":\"stopped\"}\n");
+    }
+    bool cancelled = s_cancel || thermal_stop;
     (void)radio_core_restore_default_ap();
 
     portENTER_CRITICAL(&s_lock);
