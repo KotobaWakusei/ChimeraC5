@@ -485,6 +485,7 @@ idf.py build
 - `ble.drop` 接入热保护：`drop_flood_loop()` 返回值表示是否因 ≥90°C 而停止；≥90°C 时取消扫描/断开连接并返回 `true` → 任务按 `cancelled` 结束并打印 `EVT:ble.drop.thermal:{"state":"stopped"}`；≥80°C 时只把「等待目标/空闲」的 100ms 延时拉长到 400ms，不改变扫描与连接流程。至此所有 Wi-Fi/BLE 主动工具都受热保护。
 - 实机验证（v0.13.4，COM5）：开机 `ChimeraC5 v0.13.4-thermal`、传感器 ready、`TEMP:{"ok":true,"temp_c":32.1,"state":"ok"}`；`ble.drop 3` 3.01s 正常结束（sent=1, events=1, errors=0）；`ble.spam 2`、`ble.jammer 2` 各 2.07s 正常 done；Deauth 1s 仍 200/0。80/90°C 路径仍未实测。
 - 产物：`chimera-c5.bin` 1,601,648 B（sha256 `e1c0cb2714f24c1810d05a2e214e1f26792700534d2bb1917152a59fd5b8b56a`）；`merged-chimera-c5.bin` 1,667,184 B（sha256 `60bf417db8e26e5bea9e4509e0ee7ceb49708142c351cfb45b6f9a35f52b4991`）。
+- 补充压测（v0.13.4，COM5）：`ble.spam 0 15` → 15.05s，sent=146 errors=0；`ble.jammer 10` → 10.07s，sent=446 errors=0；`ble.connectflood 5` → 5.08s，sent=49 errors=0；**30s Deauth** → 30.0s，终值 sent=6000 failed=0，温度 32.1→33.1°C 全程 `state:"ok"`；**15s jammer** → sent=674 errors=0，温度 33.1°C 不变，未触发降速。
 - 桌面软件 1.6.1 未改（不显示温度/不解析 `boot_scan`，多出的 JSON 字段不影响它）。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
