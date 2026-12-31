@@ -18,6 +18,7 @@
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "mod_ble_scan.h"
+#include "sysmon.h"
 
 #define EXTRA_TASK_STACK 4096
 #define EXTRA_TASK_PRIO  5
@@ -382,8 +383,15 @@ static void extra_task(void *arg)
     };
     uint8_t payload[32];
     char dev_name[26];
+    bool thermal_stop = false;
 
     while (!s_cancel && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        /* 热保护（v0.13.2）：>=80°C 间隔 x4 降速，>=90°C 中止广播任务 */
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            thermal_stop = true;
+            break;
+        }
         /* connectflood：如果被连上了，立刻断开，继续广播 */
         if (mode == MOD_BLE_EXTRA_CONNECT && s_conn_active) {
             /*
@@ -462,7 +470,8 @@ static void extra_task(void *arg)
             s_st[mode].errors++;
             portEXIT_CRITICAL(&s_lock);
         }
-        vTaskDelay(pdMS_TO_TICKS(mode == MOD_BLE_EXTRA_JAMMER ? 20 : spam_ms));
+        uint16_t base_ms = (mode == MOD_BLE_EXTRA_JAMMER) ? 20 : spam_ms;
+        vTaskDelay(pdMS_TO_TICKS(base_ms * ((th == SYSMON_THERMAL_THROTTLE) ? 4 : 1)));
     }
 
     if (adv_on) {
@@ -475,7 +484,10 @@ static void extra_task(void *arg)
     }
 finish:
     {
-        bool cancelled = s_cancel;
+        if (thermal_stop) {
+            printf("EVT:%s.thermal:{\"state\":\"stopped\"}\n", owner);
+        }
+        bool cancelled = s_cancel || thermal_stop;
         extra_stats_print(mode, owner);
         portENTER_CRITICAL(&s_lock);
         s_st[mode].running = false;

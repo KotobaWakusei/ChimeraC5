@@ -17,6 +17,7 @@
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "mod_ble_scan.h"
+#include "sysmon.h"
 
 #define SPAM_TASK_STACK 3072
 #define SPAM_TASK_PRIO  5
@@ -153,8 +154,15 @@ static void spam_task(void *arg)
     chimera_settings_t sc;
     chimera_settings_load(&sc);
     uint16_t spam_ms = (sc.ble_spam_ms >= 10 && sc.ble_spam_ms <= 1000) ? sc.ble_spam_ms : 100;
+    bool thermal_stop = false;
 
     while (!s_cancel && (end_us == 0 || esp_timer_get_time() < end_us)) {
+        /* 热保护（v0.13.2）：>=80°C 间隔 x4 降速，>=90°C 中止 BLE 广播任务 */
+        sysmon_thermal_action_t th = sysmon_thermal_guard(NULL);
+        if (th == SYSMON_THERMAL_STOP) {
+            thermal_stop = true;
+            break;
+        }
         int brand;
         if (s_mode == 0) {
             brand = idx % 5;
@@ -213,13 +221,16 @@ static void spam_task(void *arg)
             s_st.errors++;
             portEXIT_CRITICAL(&s_lock);
         }
-        vTaskDelay(pdMS_TO_TICKS(spam_ms));
+        vTaskDelay(pdMS_TO_TICKS(spam_ms * ((th == SYSMON_THERMAL_THROTTLE) ? 4 : 1)));
     }
 
     if (adv_on) {
         (void)ble_gap_adv_stop();
     }
-    bool cancelled = s_cancel;
+    if (thermal_stop) {
+        printf("EVT:ble.spam.thermal:{\"state\":\"stopped\"}\n");
+    }
+    bool cancelled = s_cancel || thermal_stop;
     {
         uint32_t sent_total, errors_total;
         portENTER_CRITICAL(&s_lock);
