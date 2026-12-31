@@ -379,4 +379,9 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - CLI 拒绝验证（thr_c=80 时）：`set stp_c 70` → refused: stp_c must be > thr_c；`set thr_c 101` → refused invalid thr_c；`set stp_c 10` → refused invalid stp_c。
   - **注意顺序**：从 (20,70) 恢复到 (80,90) 时先 `set stp_c 90` 再 `set thr_c 80` 才可（先设 thr_c 80 会与旧 stp_c 70 冲突被拒）；文档已写明。脚本第一次恢复顺序写反导致板子临时停在 20/70（state=throttle），已按正确顺序恢复并重启确认。
 - 产物：`chimera-c5.bin` 1,604,528 B sha256 `c5f3e969c084eb2b10dd98b8e7cc39d807f840a02554749ced649ff9e687778a`；`merged-chimera-c5.bin` 1,670,064 B sha256 `75cc61304246ddd646d632e313d2d922d5d6639de2553e3cf78a34bb26228f0b`。**已刷 COM5（boot_scan=1，热阈值 80/90，空闲）**。
-- 未做：新 WebUI 分组浏览器目检（用户禁止再连设备热点）；authflood/BLE 在 THROTTLE/STOP 下未单独测（共用同一 guard；deauth 已验证）。
+- 未做：新 WebUI 分组浏览器目检（用户禁止再连设备热点）；ble.drop/ibeacon/eddystone/connectflood 的 THROTTLE/STOP 路径未单独测。authflood/ble.spam/ble.jammer 的 THROTTLE/STOP 见下方扩展验证。
+- **THROTTLE/STOP 扩展验证（同 v0.15.0，COM5，2026-12-31 晚）**：
+  - THROTTLE（31/110）：authflood 2s → 14@1s/25 终值，failed=0，1.94s（正常 65–70）；ble.spam 2s → 5/0（正常 20）；ble.jammer 2s → 25/0（正常约 90）。
+  - STOP（20/21）：authflood → 0/0，EVT:authflood.thermal stopped，cancelled 0.06s；ble.spam → 0/0，EVT:ble.spam.thermal stopped，cancelled 0.06s。
+  - 已恢复默认：set stp_c 90 → set thr_c 80 → reboot → thr_c=80 stp_c=90 boot_scan=1；TEMP `{"temp_c":33.1,"state":"ok"}`。
+  - 仍未单测：ble.drop / ibeacon / eddystone / connectflood 的 THROTTLE/STOP 路径。
