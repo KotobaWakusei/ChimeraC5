@@ -86,3 +86,4 @@
 - [x] v0.11.2/v0.11.3：Authflood SA 池试验无效已回退；NO_MEM 指数退避实测 2s 62 成功/57 失败（原 63/337）
 - [x] v0.12.0 按键与开机扫描（`0.12.0-buttons`）：实测 BOOT=GPIO28 低有效（RESET=CHIP_EN 不可编程）；按 BOOT 开/关不限时 Beacon（最强 2.4GHz AP 信道）；新增 `boot_scan` 设置（默认 1）开机自动顺序扫描 WiFi+BLE，可在 WebUI 设置「开机与按键」或 `set boot_scan 0` 关闭；CLI/API/WebUI/i18n 同步；已刷 COM5 实测。详见 `docs/USAGE.md` 4.4.6
 - [x] v0.12.1/v0.12.2 Authflood：STA 接口试验无收益回退；发现 Authflood NO_MEM 会连累紧接的 Deauth（21/179 → 等 3s 恢复 200/0）；加 3s NO_MEM 冷却后 Authflood 2s 结束瞬间 Deauth 1s = 200/0；当前已刷 v0.12.2-c5auth。详见 `docs/USAGE.md` 4.4.7
+- [x] v0.13.0/v0.13.1 芯片温度与热保护（`0.13.1-thermal`）：sysmon 每秒读 ESP32-C5 内置温度传感器（20~100°C 档；20~110 跨档被驱动拒 → 已修）；`/api/sysinfo` 增 `temp_ok/temp_c`，WebUI 顶栏温度 pill；deauth/authflood/beacon/probeflood 轮次调用热保护：≥80°C 间隔×4 降速、≥90°C 中止（cancelled + EVT:thermal）；实机传感器 ready、32.1°C、10s Deauth 2000 帧 0 失败；80/90°C 路径未实测。参考 tamvt-dev/esp32-c5-wifi-toolkit 热降频。详见 `docs/USAGE.md` 4.4.8

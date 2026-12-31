@@ -275,3 +275,44 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - 回归：v0.12.1 上 fresh deauth 1s = 200/0；v0.12.2 上同样 200/0；BOOT/开机扫描代码未动。
   - 产物：`chimera-c5.bin` 1,594,240 B sha256 `32860f0175c963ef89a84dd7ee32174d5c3eab8dc657aa2e3769ba66518c2e8c`；`merged` 1,659,776 B sha256 `40f5824ab170c308dfba12294ca52cda54258569b560da792a652959659f6c17`。**已刷入 COM5（当前板上版本 0.12.2-c5auth，boot_scan=1，空闲无任务）**。
 - 仍未解决：Authflood 成功帧率（2s ~72 帧）仍受驱动资源上限；未对真实第二台授权 AP 验证。
+
+## v0.13.0/v0.13.1 芯片温度显示与热保护（2026-12-31 下午/晚，COM5）
+
+### 联网调研（本轮）
+
+- 找到同平台开源项目 [tamvt-dev/esp32-c5-wifi-toolkit](https://github.com/tamvt-dev/esp32-c5-wifi-toolkit)（ESP32-C5 WiFi6 协处理器固件）：
+  - 它的 `patch_libnet80211.py` 把 `ieee80211_raw_frame_sanity_check` 整个改成 `return 0`（全放行），比我们的 2 字节最小补丁更激进——我们**不采用**，继续只放行 0xB0..0xF0、保留 Beacon/Probe 检查。
+  - 它的 `deauthperf [eco|normal|turbo]` 用 `temperatureRead()` 读芯片温度做降速：**≥80°C 降档（normal→eco），≥90°C 强制 ECO + 20ms sleep**；redline/全 AP 泛洪模式下遇到 `ESP_ERR_NO_MEM` 会 `vTaskDelay(3ms)`（或 `esp_rom_delay_us(500)`）退避（RELEASE_NOTES 明确写「NO_MEM 时让出 3–5ms」）。
+  - 它的 Deauth 用 `WIFI_IF_STA` + `en_sys_seq=false` + 手动 seq；dummy 帧速率 normal 约 200 fps。
+  - 这验证了我们 Authflood NO_MEM 退避/冷却方向；于是补上**芯片温度 + 热保护**。
+- 其他搜索结果基本是 ESP32（非 C5）文章，参考价值低（CSDN 等），未采用。
+
+### 改动（v0.13.0 `1fa93ea` → v0.13.1 `d4c13e0`，当前已刷）
+
+| 文件 | 改动 |
+|---|---|
+| `components/sysmon/sysmon.c` / `include/sysmon.h` | `temp_sensor_ensure()` 安装并开启内置温度传感器（`TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 100)`）；每秒 `read_temp_c_x10()` 写入 `sysmon_info_t.temp_c_x10`（0.1°C，`INT16_MIN`=N/A）；新增 `sysmon_thermal_guard(int16_t*)`：≥80°C THROTTLE、≥90°C STOP、STOP 后 <85°C 解除、正常 <75°C 回 OK；状态变化打印 `EVT:thermal:{"temp":xx.x,"state":"ok|throttle|stop"}`；传感器不可用时恒 OK |
+| `components/sysmon/CMakeLists.txt` | REQUIRES 加 `esp_driver_tsens esp_wifi` |
+| `components/mod_deauth/authflood/beacon/probeflood` | 每个发送轮次调用 `sysmon_thermal_guard(NULL)`：STOP → `thermal_stop=true` 跳出循环，打印 `EVT:<tool>.thermal:{"state":"stopped"}`，`EVT:task.state` 记 `cancelled`；THROTTLE → 本轮步进 `interval × 4`。CMake `PRIV_REQUIRES` 加 `sysmon` |
+| `components/webui/webui.c` | `/api/sysinfo` 增加 `"temp_ok":true|false,"temp_c":"xx.x"`（字符串） |
+| `components/webui/www/index.html` / `app.js` | 顶栏新增「温度」pill（i18n zh/en/ja `sys.temp`），`temp_ok` 为 true 时显示 `xx.x°C`，≥65 orange、≥80 red，否则 `N/A`；缓存串 `?v=0.13.1` |
+| `components/chimera_core/include/chimera_version.h` | `0.13.1-thermal` |
+
+### v0.13.0 实机发现并修复
+
+- 刷 v0.13.0（CI run `52950005557`）后串口：`W (1316) sysmon: temperature sensor install failed: ESP_ERR_INVALID_ARG`。查 ESP-IDF v5.5.4 `components/soc/esp32c5/temperature_sensor_periph.c` 的表：只有 5 档（50–125 / 20–100 / -10–80 / -30–50 / -40–20），`range_min >= 档min && range_max <= 档max` 才算命中，`20~110` 不在任何一档 → 失败。改为 **20~100**。
+- v0.13.1（CI run `52952484428`，artifact `18323843934`）：`I (1317) sysmon: temperature sensor ready (range 20~100C)`。
+
+### v0.13.1 实机验证
+
+- 开机：`ChimeraC5 v0.13.1-thermal`，`info` heap≈87 KB；传感器 ready；`boot_scan=1` 自动扫描正常完成（Wi-Fi 50 AP + BLE done）。
+- Deauth 1s：`EVT:thermal:{"temp":32.1,"state":"ok"}`，`EVT:deauth.stat:{"sent":200,"failed":0}`。
+- **10s Deauth**（自有 SoftAP，2.4G ch6，burst4/20ms）：每秒约 200 帧：204/404/608/808/1008/1208/1408/1612/1812，终值 **2000**，failed=0，耗时 10.03s；温度未到 80°C → 未降速/中止。
+- 10s Beacon（ch6, 20ms）：终值 500 帧 failed=0（每秒 ~50）；结束后 1s Deauth 仍 200/0。
+- 传感器读数只在状态变化时打印（`EVT:thermal`），本轮室温约 32°C；**80/90°C 降速与中止路径未实测**（需主动加热，未做）。
+- 产物：`chimera-c5.bin` 1,600,400 B sha256 `c7e921f4403f1d7ff499ca930211e37f9c302ebc41c4759072f519cc72aab379`；`merged-chimera-c5.bin` 1,665,936 B sha256 `5d67540dce4ab1e830b36a2cde71d49cb2256eb096020dce786282c054cc7646`。**已刷 COM5**。
+
+### 仍待办
+
+- 热保护 80/90°C 阈值未实测（逻辑审查+编译通过）；可选：WebUI 攻击页显示当前温度/降档状态。
+- 上轮遗留：浏览器目检新设置分组/温度 pill、Authflood 真实对端验证、WebUI `/api/attack/status` 实测。
