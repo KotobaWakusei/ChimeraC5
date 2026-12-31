@@ -16,6 +16,7 @@
 #include "chimera_radio.h"
 #include "chimera_settings.h"
 #include "chimera_version.h"
+#include "sysmon.h"
 
 #define CHIMERA_CMD_MAX_TOKENS 8
 
@@ -43,6 +44,7 @@ static int cmd_help(int argc, char **argv)
     printf("  get [key]                读取设置（key=value，末行 get: ok）\n");
     printf("  set <key> <value>        修改设置并保存到 NVS（热点项重启后生效）\n");
     printf("  led [auto|off|on|r g b]  板载 LED：自动状态灯 / 灭 / 常亮 / 固定颜色(0-255)\n");
+    printf("  temp                     读取芯片温度（°C）与热保护状态\n");
     printf("  reset                    恢复默认设置并保存\n");
     printf("  reboot                   重启设备\n");
     printf("  keys: ap_ssid ap_pass ap_auth ap_channel ap_max_conn ap_hidden\n");
@@ -429,6 +431,30 @@ static int cmd_reboot(int argc, char **argv)
     return 0;
 }
 
+static const char *thermal_state_name(sysmon_thermal_action_t a)
+{
+    switch (a) {
+    case SYSMON_THERMAL_THROTTLE: return "throttle";
+    case SYSMON_THERMAL_STOP:     return "stop";
+    default:                      return "ok";
+    }
+}
+
+static int cmd_temp(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    int16_t t = INT16_MIN;
+    sysmon_thermal_action_t a = sysmon_thermal_guard(&t);
+    if (t == INT16_MIN) {
+        printf("TEMP:{\"ok\":false,\"state\":\"%s\"}\n", thermal_state_name(a));
+    } else {
+        printf("TEMP:{\"ok\":true,\"temp_c\":%d.%d,\"state\":\"%s\"}\n",
+               (int)t / 10, abs((int)t % 10), thermal_state_name(a));
+    }
+    return 0;
+}
+
 esp_err_t chimera_cmd_bus_init(void)
 {
     printf("ChimeraC5 command bus ready. Type 'help'.\n");
@@ -483,6 +509,9 @@ esp_err_t chimera_cmd_execute(const char *line)
     }
     if (strcmp(argv[0], "led") == 0) {
         return cmd_led(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
+    }
+    if (strcmp(argv[0], "temp") == 0) {
+        return cmd_temp(argc, argv) == 0 ? ESP_OK : ESP_FAIL;
     }
     if (strcmp(argv[0], "reset") == 0) {
         return cmd_reset(argc, argv) == 0 ? ESP_OK : ESP_FAIL;

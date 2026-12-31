@@ -79,7 +79,7 @@
       'atk.ble.m5': 'AirTag / FindMy 风格', 'atk.ble.m6': '随机设备名广播',
       'atk.ibeacon': 'iBeacon 泛洪（随机 UUID）', 'atk.eddystone': 'Eddystone-URL 泛洪', 'atk.connectflood': 'BLE 连接风暴（可连接广播）', 'atk.drop': '蓝牙连接打断（自动连接并断开）', 'atk.jammer': 'BLE 广播阻塞（最小间隔持续广播）', 'atk.adv': '高级选项（默认已填好，一般不用改）',
       'spec.title': '2.4GHz 频谱分析（信道活动）', 'spec.start': '开始频谱', 'spec.running': '扫描中…', 'spec.done': '已完成', 'spec.idle': '空闲', 'spec.offline': '连接断开',
-      'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。',
+      'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。芯片温度 ≥80°C 时 Wi-Fi/BLE 主动工具自动间隔×4 降速，≥90°C 自动中止（EVT:thermal）；顶栏显示当前温度。',
       'atk.need_auth': '请先勾选授权确认', 'atk.need_target': '请先选择一个目标', 'atk.fail': '失败：',
       'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.offline': '连接断开',
       'atk.frames': '帧', 'atk.errors': '失败', 'atk.cred_user': '用户', 'atk.cred_pass': '密码',
