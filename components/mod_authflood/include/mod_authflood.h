@@ -20,6 +20,7 @@ extern const chimera_tool_t chimera_tool_wifi_authflood;
 typedef struct {
     bool     running;
     bool     done;
+    bool     cooling;       /* true = 发送已结束，正在 NO_MEM 冷却等待（最多 3s） */
     uint32_t sent;
     uint32_t failed;
     int8_t   last_err;

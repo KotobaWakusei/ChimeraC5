@@ -81,7 +81,7 @@
       'spec.title': '2.4GHz 频谱分析（信道活动）', 'spec.start': '开始频谱', 'spec.running': '扫描中…', 'spec.done': '已完成', 'spec.idle': '空闲', 'spec.offline': '连接断开',
       'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。芯片温度 ≥80°C 时 Wi-Fi/BLE 主动工具自动间隔×4 降速，≥90°C 自动中止（EVT:thermal）；顶栏显示当前温度。',
       'atk.need_auth': '请先勾选授权确认', 'atk.need_target': '请先选择一个目标', 'atk.fail': '失败：',
-      'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.offline': '连接断开',
+      'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.cooling': '冷却中…', 'atk.st.offline': '连接断开',
       'atk.frames': '帧', 'atk.errors': '失败', 'atk.cred_user': '用户', 'atk.cred_pass': '密码',
       'atk.eapol.complete': '握手完整', 'atk.mon.total': '总帧', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '控制',
       'atk.mon.data': '数据', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
@@ -162,7 +162,7 @@
       'spec.title': '2.4GHz spectrum (channel activity)', 'spec.start': 'Start spectrum', 'spec.running': 'Scanning…', 'spec.done': 'Done', 'spec.idle': 'Idle', 'spec.offline': 'Disconnected',
       'atk.note': 'Only one radio task (scan / attack / monitor) can run at a time; others report busy. Changing channel or starting the portal AP will briefly drop the WebUI hotspot. Wi-Fi scan results feed the Target dropdown.',
       'atk.need_auth': 'Tick the authorization box first', 'atk.need_target': 'Select a target first', 'atk.fail': 'Failed: ',
-      'atk.st.idle': 'Idle', 'atk.st.run': 'Running', 'atk.st.done': 'Done', 'atk.st.sending': 'Sending', 'atk.st.offline': 'Disconnected',
+      'atk.st.idle': 'Idle', 'atk.st.run': 'Running', 'atk.st.done': 'Done', 'atk.st.sending': 'Sending', 'atk.st.cooling': 'Cooling…', 'atk.st.offline': 'Disconnected',
       'atk.frames': 'frames', 'atk.errors': 'errors', 'atk.cred_user': 'user', 'atk.cred_pass': 'pass',
       'atk.eapol.complete': 'Handshake complete', 'atk.mon.total': 'Total', 'atk.mon.mgmt': 'Mgmt', 'atk.mon.ctrl': 'Ctrl',
       'atk.mon.data': 'Data', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
@@ -243,7 +243,7 @@
       'spec.title': '2.4GHz スペクトラム（チャネル活動）', 'spec.start': 'スペクトラム開始', 'spec.running': 'スキャン中…', 'spec.done': '完了', 'spec.idle': '待機', 'spec.offline': '切断',
       'atk.note': '無線を使用するタスク（スキャン/攻撃/監視）は同時に 1 つだけ実行できます（他は busy）。チャネル変更やポータル AP 起動で WebUI のホットスポットは一時的に切断されます。',
       'atk.need_auth': '先に許可確認にチェックしてください', 'atk.need_target': '先にターゲットを選択してください', 'atk.fail': '失敗：',
-      'atk.st.idle': '待機', 'atk.st.run': '実行中', 'atk.st.done': '完了', 'atk.st.sending': '送信中', 'atk.st.offline': '切断',
+      'atk.st.idle': '待機', 'atk.st.run': '実行中', 'atk.st.done': '完了', 'atk.st.sending': '送信中', 'atk.st.cooling': '冷却中…', 'atk.st.offline': '切断',
       'atk.frames': 'フレーム', 'atk.errors': '失敗', 'atk.cred_user': 'ユーザー', 'atk.cred_pass': 'パスワード',
       'atk.eapol.complete': 'ハンドシェイク完全', 'atk.mon.total': '合計', 'atk.mon.mgmt': '管理', 'atk.mon.ctrl': '制御',
       'atk.mon.data': 'データ', 'atk.mon.beacon': 'Beacon', 'atk.mon.probe': 'Probe', 'atk.mon.deauth': 'Deauth',
@@ -685,7 +685,7 @@
 
     const af = d.authflood || {};
     syncBtns('authflood', af.running);
-    setSt('st-authflood', af.running ? (t('atk.st.sending') + ' ' + af.sent + (af.failed ? ' / ✗' + af.failed : '')) :
+    setSt('st-authflood', af.running ? ((af.cooling ? t('atk.st.cooling') : t('atk.st.sending')) + ' ' + af.sent + (af.failed ? ' / ✗' + af.failed : '')) :
       (af.done ? t('atk.st.done') + ' · ' + af.sent + ' ' + t('atk.frames') : t('atk.st.idle')) + sfx,
       af.running ? 'on' : (af.done && af.sent === 0 && af.last_err ? 'err' : ''));
 

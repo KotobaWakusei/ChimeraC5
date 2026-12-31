@@ -1018,8 +1018,9 @@ static esp_err_t attack_status_get(httpd_req_t *req)
 
     mod_authflood_status_t af;
     mod_authflood_get_status(&af);
-    cw_printf(&w, "\"authflood\":{\"running\":%s,\"done\":%s,\"sent\":%lu,\"failed\":%lu,\"last_err\":%d},",
+    cw_printf(&w, "\"authflood\":{\"running\":%s,\"done\":%s,\"cooling\":%s,\"sent\":%lu,\"failed\":%lu,\"last_err\":%d},",
               af.running ? "true" : "false", af.done ? "true" : "false",
+              af.cooling ? "true" : "false",
               (unsigned long)af.sent, (unsigned long)af.failed, (int)af.last_err);
 
     mod_evilportal_status_t p;

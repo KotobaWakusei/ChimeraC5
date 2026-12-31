@@ -262,9 +262,17 @@ static void authflood_task(void *arg)
      * 再恢复 AP/释放锁，避免下一个工具“莫名失败”。stop 可提前打断等待。
      */
     if (had_nomem) {
+        portENTER_CRITICAL(&s_lock);
+        s_st.cooling = true;
+        portEXIT_CRITICAL(&s_lock);
+        printf("EVT:authflood.cooling:{\"state\":\"start\",\"ms\":3000}\n");
         for (int i = 0; i < 30 && !s_cancel; i++) {
             vTaskDelay(pdMS_TO_TICKS(100));
         }
+        portENTER_CRITICAL(&s_lock);
+        s_st.cooling = false;
+        portEXIT_CRITICAL(&s_lock);
+        printf("EVT:authflood.cooling:{\"state\":\"done\"}\n");
     }
 
     (void)radio_core_restore_default_ap();
@@ -348,6 +356,7 @@ static esp_err_t authflood_run(int argc, char **argv)
     s_cancel = false;
     s_st.running = true;
     s_st.done = false;
+    s_st.cooling = false;
     s_st.sent = 0;
     s_st.failed = 0;
     s_st.last_err = 0;
