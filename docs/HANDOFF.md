@@ -316,3 +316,11 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 
 - 热保护 80/90°C 阈值未实测（逻辑审查+编译通过）；可选：WebUI 攻击页显示当前温度/降档状态。
 - 上轮遗留：浏览器目检新设置分组/温度 pill、Authflood 真实对端验证、WebUI `/api/attack/status` 实测。
+
+## v0.13.2-thermal：热保护扩展到 BLE 广播（2026-12-31 晚，COM5）
+
+- commit `634a686`（CI run `52956992206` **failure**）→ `9ebb485`（CI run `52957848970` **success**，artifact `18327481586`）。失败原因是 `mod_ble_extra.c` 的 `thermal_stop` 在 `drop` 分支 `goto finish` 时尚未声明/初始化（`-Werror=maybe-uninitialized`）；移到函数前部后修好。
+- 改动：`mod_ble_spam.c`（`ble.spam`）与 `mod_ble_extra.c`（ibeacon/eddystone/connectflood/jammer）广播循环调用 `sysmon_thermal_guard(NULL)`；≥80°C 间隔 ×4（jammer 20→80ms，其余 `spam_ms`×4）；≥90°C 跳出后 `ble_gap_adv_stop()` + 打印 `EVT:<tool>.thermal:{"state":"stopped"}`，state=`cancelled`；`ble.drop` 的 `drop_flood_loop` 未接入。两个组件 `PRIV_REQUIRES` 加 `sysmon`。
+- 实机（已刷 v0.13.2，`ver=0.13.2-thermal`）：开机传感器 ready（20~100C），`EVT:thermal:{"temp":32.1,"state":"ok"}`；2s：ble.spam 20/0、ibeacon 20/0、eddystone 20/0、connectflood 20/0、jammer 90/0；ble.drop 2.07s 正常 done（无目标 sent=0）；Deauth 1s 仍 200/0。80/90°C 路径仍未实测。
+- 产物：`chimera-c5.bin` 1,600,912 B sha256 `7878392ff6b6ed39e28172374277f69174854835d51ae14899ba914d36d2b84b`；`merged-chimera-c5.bin` 1,666,448 B sha256 `d807fd88183a4e5a4b7a9b3e94fa6db644a638b20424333e888ecc885e6f31a4`。**已在 COM5 板上，boot_scan=1**。
+- 待办：80/90°C 实测（加热或阈值注入测试）、`ble.drop` 热保护、WebUI 攻击页显示温度/状态、浏览器目检、Authflood 对端验证。

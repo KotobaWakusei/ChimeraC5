@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护，v0.13.1）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护，v0.13.2）
 
-> 适用版本：`0.13.1-thermal`（commit 见仓库 main 分支）
+> 适用版本：`0.13.2-thermal`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -444,13 +444,13 @@ idf.py build
 - 仍为部分可用：Authflood 受驱动 TX 资源限制，2s 约 70 帧成功；NO_MEM 退避+冷却已避免“白失败堆积”和“连累下一个工具”。
 - v0.12.2 产物：`chimera-c5.bin` 1,594,240 B（sha256 `32860f0175c963ef89a84dd7ee32174d5c3eab8dc657aa2e3769ba66518c2e8c`）；`merged-chimera-c5.bin` 1,659,776 B（sha256 `40f5824ab170c308dfba12294ca52cda54258569b560da792a652959659f6c17`）。
 
-### 4.4.8 v0.13.0/v0.13.1 芯片温度显示与热保护（`0.13.1-thermal`，当前已刷）
+### 4.4.8 v0.13.0/v0.13.1/v0.13.2 芯片温度显示与热保护（`0.13.2-thermal`，当前已刷）
 
 > 参考网上同平台项目 [tamvt-dev/esp32-c5-wifi-toolkit](https://github.com/tamvt-dev/esp32-c5-wifi-toolkit)（ESP32-C5 双频攻击固件）：它的 `deauthperf [eco|normal|turbo]` 用芯片温度做降速（≥80°C 降档、≥90°C 强制 ECO），NO_MEM 时短暂让出 3–5ms；`patch_libnet80211.py` 则是「整个 sanity check 直接 return 0」的激进补丁。ChimeraC5 继续保留自己的 **2 字节最小补丁**（只放行 0xB0..0xF0 管理子类型），并吸收它的**热降频/过热中止**思路做了防御性实现。
 
 - **芯片温度（sysmon）**：每秒读一次 ESP32-C5 内置温度传感器，`sysmon_info_t.temp_c_x10`（0.1°C 单位，`INT16_MIN` = 不可用）。`/api/sysinfo` 新增 `"temp_ok":true|false` 与 `"temp_c":"xx.x"`（字符串，0.1°C 精度，避免浮点格式问题）。
 - **WebUI 顶栏**：新增「温度」pill（zh/en/ja，显示如 `36.3°C`；≥65°C 橙色、≥80°C 红色；不可用显示 `N/A`）。
-- **热保护 `sysmon_thermal_guard()`**（deauth / authflood / beacon / probeflood 每个发送轮次调用；传感器不可用时恒为 OK，不改变行为）：
+- **热保护 `sysmon_thermal_guard()`**（deauth / authflood / beacon / probeflood 每个发送轮次调用；v0.13.2 起 `ble.spam` / `ble.ibeacon` / `ble.eddystone` / `ble.connectflood` / `ble.jammer` 的广播循环也调用；`ble.drop` 仍不受热保护。传感器不可用时恒为 OK，不改变行为）：
   | 条件 | 动作 |
   |---|---|
   | ≥ 80°C（< 90°C） | **THROTTLE**：本轮间隔 ×4（默认 20ms → 80ms；beacon 20ms → 80ms），任务继续 |
@@ -463,6 +463,13 @@ idf.py build
 - **v0.13.0 的坑**（已修）：初次用 `TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 110)` 实机报 `temperature sensor install failed: ESP_ERR_INVALID_ARG`；查 ESP-IDF v5.5.4 `components/soc/esp32c5/temperature_sensor_periph.c` 的换算表只有 5 档（50–125 / 20–100 / -10–80 / -30–50 / -40–20），配置必须完整落在某一档内，20~110 跨档被拒。v0.13.1 改为 **20~100** 后成功（`sensor ready`，读数 32.1°C）。
 - 版本与 CI：v0.13.0（`1fa93ea`，run `52950005557`）success 但实机传感器安装失败 → v0.13.1（`d4c13e0`，run `52952484428` success，artifact `18323843934`）修复并已刷入 COM5。v0.13.1 产物：`chimera-c5.bin` 1,600,400 B（sha256 `c7e921f4403f1d7ff499ca930211e37f9c302ebc41c4759072f519cc72aab379`）；`merged-chimera-c5.bin` 1,665,936 B（sha256 `5d67540dce4ab1e830b36a2cde71d49cb2256eb096020dce786282c054cc7646`）。CI 构建前自动运行 `tools/patch_c5_tx.py`，产物已含 2 字节 Deauth/Auth TX 补丁。
 - 依赖变化：`sysmon` 组件 `REQUIRES ... esp_driver_tsens esp_wifi`；`mod_deauth/authflood/beacon/probeflood` `PRIV_REQUIRES ... sysmon`。
+
+**v0.13.2-thermal（commit `9ebb485`，CI run `52957848970` success，artifact `18327481586`，当前已刷 COM5）**
+
+- 把热保护扩展到 BLE 广播任务：`ble.spam`、`ble.ibeacon`、`ble.eddystone`、`ble.connectflood`、`ble.jammer`（`mod_ble_spam` / `mod_ble_extra`，`PRIV_REQUIRES` 加 `sysmon`）。≥80°C 时每轮间隔 ×4（`ble.jammer` 20ms→80ms，其余 `ble_spam_ms` ×4）；≥90°C 停止任务，打印 `EVT:ble.<tool>.thermal:{"state":"stopped"}`，`EVT:task.state` 为 `cancelled`；正常退出仍 `done`。`ble.drop` 的 `drop_flood_loop` 未加（保持原样）。
+- 构建插曲：v0.13.2 首次提交 `634a686` 的 CI run `52956992206` 失败：`mod_ble_extra.c:487: 'thermal_stop' may be used uninitialized [-Werror=maybe-uninitialized]`（`drop` 模式在变量声明之前就 `goto finish`）；把 `bool thermal_stop = false;` 移到函数前部后 `9ebb485` 构建通过。
+- 实机验证（v0.13.2，COM5）：开机 `ChimeraC5 v0.13.2-thermal`，`sysmon: temperature sensor ready (range 20~100C)`，`boot_scan=1` 自动扫描完成；`EVT:thermal:{"temp":32.1,"state":"ok"}`；2s 各 BLE 工具：`ble.spam` 20/0、`ibeacon` 20/0、`eddystone` 20/0、`connectflood` 20/0、`jammer` 90/0（2.07s），`ble.drop` 2s 正常结束（该轮无目标 sent=0）；Deauth 1s 仍 200/0。均未触发 80/90°C 路径。
+- 产物：`chimera-c5.bin` 1,600,912 B（sha256 `7878392ff6b6ed39e28172374277f69174854835d51ae14899ba914d36d2b84b`）；`merged-chimera-c5.bin` 1,666,448 B（sha256 `d807fd88183a4e5a4b7a9b3e94fa6db644a638b20424333e888ecc885e6f31a4`）。
 - 桌面软件 1.6.1 未改（不显示温度/不解析 `boot_scan`，多出的 JSON 字段不影响它）。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
