@@ -337,11 +337,12 @@ static void extra_task(void *arg)
     while (!ble_hs_synced()) {
         vTaskDelay(pdMS_TO_TICKS(50));
         waited += 50;
-        if (s_cancel || waited > 8000) {
+    if (s_cancel || waited > 8000) {
             goto fail;
         }
     }
 
+    bool thermal_stop = false; /* drop 模式直接 goto finish 时也必须已初始化 */
     uint8_t own_addr_type = 0;
     int rc = ble_hs_util_ensure_addr(0);
     if (rc == 0) {
@@ -383,7 +384,6 @@ static void extra_task(void *arg)
     };
     uint8_t payload[32];
     char dev_name[26];
-    bool thermal_stop = false;
 
     while (!s_cancel && (end_us == 0 || esp_timer_get_time() < end_us)) {
         /* 热保护（v0.13.2）：>=80°C 间隔 x4 降速，>=90°C 中止广播任务 */
