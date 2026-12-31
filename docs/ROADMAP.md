@@ -93,3 +93,4 @@
 - [x] v0.14.0-authopt：Authflood burst/interval 实机 sweep（2s 成功上限 ~70 与 burst 无关；burst=4 失败 55 → burst=1 失败 15）；Authflood 固定每轮 1 帧（deauth_burst 只影响 Deauth）；实机 v0.14.0 已刷、Authflood 67/15（5.04s，含冷却）、前后 Deauth 200/0。详见 `docs/USAGE.md` 4.4.9
 - [x] v0.14.1-authopt：Authflood 冷却可观测化（status `cooling`、`EVT:authflood.cooling`、WebUI 冷却提示）；实机时间线验证 3.0s 冷却，随后 Deauth 200/0；已刷 COM5
 - [x] v0.15.0-thermalcfg：热阈值可配置（`thr_c` 20–100 默认 80、`stp_c` 21–110 默认 90；NVS/CLI/API/WebUI）；实机低阈值验证 THROTTLE（31/110 → deauth 2s 仅 100 帧、约 50 帧/秒）与 STOP（20/21 → deauth 0 帧 cancelled + `EVT:deauth.thermal`）；已恢复默认 80/90 并刷 COM5
+- [x] v0.15.0 热保护全覆盖验证：authflood、ble.spam、ble.jammer、ble.ibeacon、ble.eddystone、ble.connectflood、ble.drop 的 THROTTLE/STOP 均已实机验证（降速约 1/4；STOP 0 帧 + cancelled + `EVT:<tool>.thermal`）；阈值已恢复默认 80/90

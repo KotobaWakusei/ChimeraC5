@@ -532,9 +532,10 @@ idf.py build
   - THROTTLE（`thr_c=31, stp_c=110`）：`wifi.authflood` 2s → **25 sent / 0 failed**（1.94s；正常约 65–70）；`ble.spam 0 2` → **5 sent / 0 errors**（正常 20）；`ble.jammer 2` → **25 sent / 0 errors**（正常约 90）。全部约降至 1/4 速率，任务正常 done。
   - STOP（`thr_c=20, stp_c=21`，`temp` state=stop）：`wifi.authflood` → **0 sent / 0 failed**、`EVT:authflood.thermal:{"state":"stopped"}`、state=cancelled（0.06s）；`ble.spam 0 2` → **0 sent / 0 errors**、`EVT:ble.spam.thermal:{"state":"stopped"}`、state=cancelled（0.06s）。
   - 测试后已执行 `set stp_c 90`、`set thr_c 80` 并重启：`thr_c=80, stp_c=90, boot_scan=1`，`TEMP:{"temp_c":33.1,"state":"ok"}`。`ble.drop`、`ble.ibeacon/eddystone/connectflood` 的 THROTTLE/STOP 路径未单独实测（与已测任务共用同一 `sysmon_thermal_guard()`）。
+  - **其余 BLE 工具扩展验证（同 v0.15.0，COM5）**：THROTTLE（31/110）：`ble.ibeacon 2`、`ble.eddystone 2`、`ble.connectflood 2` 均 **5 sent / 0 errors**（各 2.05s，正常 20）；`ble.drop 2` → sent=2 / events=2 / errors=0（2.11s，normal 完成；降速只拉长空闲等待，不改变连接流程）。STOP（20/21）：四个工具均 **0 sent / 0 errors**，`EVT:ble.<tool>.thermal:{"state":"stopped"}`，state=cancelled，约 0.06s 内结束。测试后已恢复 `thr_c=80, stp_c=90` 并重启，`TEMP:{"temp_c":33.1,"state":"ok"}`。至此 deauth / authflood / beacon / probeflood / ble.spam / ibeacon / eddystone / connectflood / drop / jammer 的 THROTTLE 与 STOP 路径均已在实机验证。
 - **改动文件**：`chimera_settings.h/.c`（`thermal_throttle/thermal_stop`，NVS 键 `thr_c/stp_c`，默认 80/90，校验 stop>throttle）；`cmd_bus.c`（`get/set thr_c/stp_c` 与范围/交叉校验）；`sysmon.c`（启动读设置、guard 用变量阈值、CMake 加 `chimera_settings`）；`webui.c`（`/api/settings` 增 `thr_c/stp_c` 字段与 POST 校验 `stp_c<=thr_c`）；`index.html` + `app.js`（新分组与两个数字输入、三语 i18n、表单校验）；版本 `0.15.0-thermalcfg`，WebUI 缓存串 `?v=0.15.0`。
 - **CI/产物**：commit `d0cbf3e`，firmware-builds run `52989050225` success，artifact `18338539110`；`chimera-c5.bin` 1,604,528 B（sha256 `c5f3e969c084eb2b10dd98b8e7cc39d807f840a02554749ced649ff9e687778a`）；`merged-chimera-c5.bin` 1,670,064 B（sha256 `75cc61304246ddd646d632e313d2d922d5d6639de2553e3cf78a34bb26228f0b`）。已刷 COM5 并实测。
-- 未做：新 WebUI 热保护分组的浏览器目检；`ble.drop` / `ble.ibeacon` / `ble.eddystone` / `ble.connectflood` 的 THROTTLE/STOP 路径未单独实测（共用同一 guard）。
+- 未做：新 WebUI 热保护分组的浏览器目检；Authflood 真实第二台授权 AP 验证。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 

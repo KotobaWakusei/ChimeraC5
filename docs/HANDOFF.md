@@ -384,4 +384,5 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - THROTTLE（31/110）：authflood 2s → 14@1s/25 终值，failed=0，1.94s（正常 65–70）；ble.spam 2s → 5/0（正常 20）；ble.jammer 2s → 25/0（正常约 90）。
   - STOP（20/21）：authflood → 0/0，EVT:authflood.thermal stopped，cancelled 0.06s；ble.spam → 0/0，EVT:ble.spam.thermal stopped，cancelled 0.06s。
   - 已恢复默认：set stp_c 90 → set thr_c 80 → reboot → thr_c=80 stp_c=90 boot_scan=1；TEMP `{"temp_c":33.1,"state":"ok"}`。
-  - 仍未单测：ble.drop / ibeacon / eddystone / connectflood 的 THROTTLE/STOP 路径。
+  - ble.drop / ibeacon / eddystone / connectflood 的 THROTTLE/STOP 路径随后也已验证（见下）。
+  - **其余 BLE 工具验证完成（2026-12-31 深夜，同 v0.15.0）**：THROTTLE(31/110)：ble.ibeacon、ble.eddystone、ble.connectflood 各 2s → **5 sent / 0 errors**；ble.drop 2s → sent=2, events=2, errors=0（2.11s）；STOP(20/21)：上述四工具均 **0 sent/0 errors**、`EVT:ble.<tool>.thermal:{"state":"stopped"}`、state=cancelled、0.06s 内结束。已恢复 `thr_c=80, stp_c=90` 重启，`TEMP:{"temp_c":33.1,"state":"ok"}`；`boot_scan=1`。**所有主动 Wi-Fi/BLE 工具的热降速与中止路径均已实机验证。**
