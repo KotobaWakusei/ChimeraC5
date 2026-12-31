@@ -491,7 +491,9 @@ static const char *apply_num(const char *body, const char *key, long min, long m
 
 static esp_err_t settings_post(httpd_req_t *req)
 {
-    char body[512];
+    /* 所有设置项一起 URL 编码提交；最长 SSID(31)/密码(63) 含需转义的可见字符时
+     * 编码后 body 可超过 512（实测估算最坏约 608B），v0.15.1 起放宽到 1024。 */
+    char body[1024];
     int r = read_body(req, body, sizeof(body));
     httpd_resp_set_type(req, "application/json");
 

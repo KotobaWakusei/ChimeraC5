@@ -81,7 +81,7 @@
       'atk.ble.m5': 'AirTag / FindMy 风格', 'atk.ble.m6': '随机设备名广播',
       'atk.ibeacon': 'iBeacon 泛洪（随机 UUID）', 'atk.eddystone': 'Eddystone-URL 泛洪', 'atk.connectflood': 'BLE 连接风暴（可连接广播）', 'atk.drop': '蓝牙连接打断（自动连接并断开）', 'atk.jammer': 'BLE 广播阻塞（最小间隔持续广播）', 'atk.adv': '高级选项（默认已填好，一般不用改）',
       'spec.title': '2.4GHz 频谱分析（信道活动）', 'spec.start': '开始频谱', 'spec.running': '扫描中…', 'spec.done': '已完成', 'spec.idle': '空闲', 'spec.offline': '连接断开',
-      'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。芯片温度 ≥80°C 时 Wi-Fi/BLE 主动工具自动间隔×4 降速，≥90°C 自动中止（EVT:thermal）；顶栏显示当前温度。',
+      'atk.note': '同一时间只能运行一个占用射频的任务（扫描 / 攻击 / 监听），其余会提示 busy。切换信道或启动热点（Evil Portal）会让当前 WebUI 热点短暂断开。Wi-Fi 扫描结果会作为“目标”下拉列表的来源。芯片温度达到热阈值时（默认 ≥80°C 间隔×4 降速、≥90°C 自动中止，可在「设置 → 热保护」调整）Wi-Fi/BLE 主动工具自动降速或中止（EVT:thermal）；顶栏显示当前温度。',
       'atk.need_auth': '请先勾选授权确认', 'atk.need_target': '请先选择一个目标', 'atk.fail': '失败：',
       'atk.st.idle': '待机', 'atk.st.run': '运行中', 'atk.st.done': '已完成', 'atk.st.sending': '发送中', 'atk.st.cooling': '冷却中…', 'atk.st.offline': '连接断开',
       'atk.frames': '帧', 'atk.errors': '失败', 'atk.cred_user': '用户', 'atk.cred_pass': '密码',
@@ -164,7 +164,7 @@
       'atk.ble.m5': 'AirTag / FindMy style', 'atk.ble.m6': 'Random device name spam',
       'atk.ibeacon': 'iBeacon flood (random UUID)', 'atk.eddystone': 'Eddystone-URL flood', 'atk.connectflood': 'BLE connection flood (connectable adv)', 'atk.drop': 'BLE drop (connect & disconnect)', 'atk.jammer': 'BLE jammer (min-interval adv flood)', 'atk.adv': 'Advanced options (pre-filled, usually not needed)',
       'spec.title': '2.4GHz spectrum (channel activity)', 'spec.start': 'Start spectrum', 'spec.running': 'Scanning…', 'spec.done': 'Done', 'spec.idle': 'Idle', 'spec.offline': 'Disconnected',
-      'atk.note': 'Only one radio task (scan / attack / monitor) can run at a time; others report busy. Changing channel or starting the portal AP will briefly drop the WebUI hotspot. Wi-Fi scan results feed the Target dropdown.',
+      'atk.note': 'Only one radio task (scan / attack / monitor) can run at a time; others report busy. Changing channel or starting the portal AP will briefly drop the WebUI hotspot. Wi-Fi scan results feed the Target dropdown. Thermal guard (defaults: ≥80°C throttles interval ×4, ≥90°C stops the task; adjustable in Settings → Thermal protection) applies to active Wi-Fi/BLE tools; the topbar shows chip temperature.',
       'atk.need_auth': 'Tick the authorization box first', 'atk.need_target': 'Select a target first', 'atk.fail': 'Failed: ',
       'atk.st.idle': 'Idle', 'atk.st.run': 'Running', 'atk.st.done': 'Done', 'atk.st.sending': 'Sending', 'atk.st.cooling': 'Cooling…', 'atk.st.offline': 'Disconnected',
       'atk.frames': 'frames', 'atk.errors': 'errors', 'atk.cred_user': 'user', 'atk.cred_pass': 'pass',
@@ -247,7 +247,7 @@
       'atk.ble.m5': 'AirTag / FindMy 風', 'atk.ble.m6': 'ランダム端末名スパム',
       'atk.ibeacon': 'iBeacon フラッド（ランダム UUID）', 'atk.eddystone': 'Eddystone-URL フラッド', 'atk.connectflood': 'BLE コネクションフラッド（接続可能広告）', 'atk.drop': 'BLE 切断攻撃（接続して即切断）', 'atk.jammer': 'BLE ジャマー（最小間隔で広告連投）', 'atk.adv': '詳細オプション（既定値で動作します）',
       'spec.title': '2.4GHz スペクトラム（チャネル活動）', 'spec.start': 'スペクトラム開始', 'spec.running': 'スキャン中…', 'spec.done': '完了', 'spec.idle': '待機', 'spec.offline': '切断',
-      'atk.note': '無線を使用するタスク（スキャン/攻撃/監視）は同時に 1 つだけ実行できます（他は busy）。チャネル変更やポータル AP 起動で WebUI のホットスポットは一時的に切断されます。',
+      'atk.note': '無線を使用するタスク（スキャン/攻撃/監視）は同時に 1 つだけ実行できます（他は busy）。チャネル変更やポータル AP 起動で WebUI のホットスポットは一時的に切断されます。チップ温度が熱しきい値に達すると（既定: ≥80°C で間隔×4 スロットル、≥90°C で自動停止。設定 → 熱保護 で変更可）、Wi-Fi/BLE 能動ツールを自動で減速/停止します。上部バーにチップ温度を表示します。',
       'atk.need_auth': '先に許可確認にチェックしてください', 'atk.need_target': '先にターゲットを選択してください', 'atk.fail': '失敗：',
       'atk.st.idle': '待機', 'atk.st.run': '実行中', 'atk.st.done': '完了', 'atk.st.sending': '送信中', 'atk.st.cooling': '冷却中…', 'atk.st.offline': '切断',
       'atk.frames': 'フレーム', 'atk.errors': '失敗', 'atk.cred_user': 'ユーザー', 'atk.cred_pass': 'パスワード',
@@ -963,6 +963,10 @@
 
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
+    /* 清除上一次提交留下的自定义校验信息；否则用户改正数值后 reportValidity()
+     * 仍会被旧的 customValidity 卡住，表单永远提交不了（v0.15.1 修复）。 */
+    form.scan_max_ms.setCustomValidity('');
+    if (form.stp_c) form.stp_c.setCustomValidity('');
     if (!form.reportValidity()) return;
     if (Number(form.scan_max_ms.value) < Number(form.scan_min_ms.value)) {
       form.scan_max_ms.setCustomValidity(t('set.scan_max'));
@@ -1005,7 +1009,10 @@
     }
   });
 
-  form.addEventListener('input', () => { form.scan_max_ms.setCustomValidity(''); });
+  form.addEventListener('input', () => {
+    form.scan_max_ms.setCustomValidity('');
+    if (form.stp_c) form.stp_c.setCustomValidity('');
+  });
 
   $('btn-reset').addEventListener('click', async () => {
     if (!confirm(t('set.reset.confirm'))) return;
