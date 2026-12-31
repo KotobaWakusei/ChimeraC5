@@ -29,15 +29,17 @@ static bool s_tsens_ready = false;
 static bool s_tsens_tried = false;
 
 /* 芯片内置温度传感器：装一次、常开，sysmon 每秒读一次（读不到返回 INT16_MIN 表示 N/A）。
- * 量程按 ESP-IDF 文档示例取 20~110°C（C5 传感器支持范围较宽）；读数主要用于攻击时的
- * 热降频保护与 WebUI 顶栏温度显示。 */
+ * 量程 20~100°C：ESP-IDF v5.5.4 的 ESP32-C5 传感器换算表只支持 5 档范围
+ * （50~125 / 20~100 / -10~80 / -30~50 / -40~20），配置需完整落在某一档内；
+ * v0.13.0 初次用 20~110 被驱动以 ESP_ERR_INVALID_ARG 拒绝（实机确认），故改为 20~100。
+ * 读数用于攻击时的热降频保护与 WebUI 顶栏温度显示。 */
 static void temp_sensor_ensure(void)
 {
     if (s_tsens_tried) {
         return;
     }
     s_tsens_tried = true;
-    temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 110);
+    temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 100);
     esp_err_t err = temperature_sensor_install(&cfg, &s_tsens);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "temperature sensor install failed: %s", esp_err_to_name(err));
@@ -52,7 +54,7 @@ static void temp_sensor_ensure(void)
         return;
     }
     s_tsens_ready = true;
-    ESP_LOGI(TAG, "temperature sensor ready (range 20~110C)");
+    ESP_LOGI(TAG, "temperature sensor ready (range 20~100C)");
 }
 
 static int16_t read_temp_c_x10(void)
