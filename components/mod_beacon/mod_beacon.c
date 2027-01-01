@@ -219,7 +219,9 @@ static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, u
                            uint8_t channel, uint16_t seq, bool wpa2)
 {
     size_t p = 0;
-    memset(f, 0, 24 + 12 + 64 + 16);
+    /* 缓冲固定为 BEACON_MAX_FRAME；v0.16.7 加入 HT IE 后最长约 163B，旧写法只清 116B，
+     * 虽然每个字节后面都显式赋值，但把清空范围与缓冲对齐更稳妥（duration 等零值字段依赖它）。 */
+    memset(f, 0, BEACON_MAX_FRAME);
     f[0] = 0x80; /* beacon */
     f[1] = 0x00;
     memset(&f[4], 0xff, 6);       /* DA broadcast */
