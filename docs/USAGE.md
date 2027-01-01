@@ -648,6 +648,31 @@ idf.py build
 
 **CI/产物**：v0.16.3 `c7390d7`（run 53108485271，sha256 merged `8c9e046c…d64658`）；v0.16.4 `392ed34`（run 53109145093，sha256 `aa2c50c7…36c8cfa9`）；v0.16.5 `c7efef9`（run 53110382071 success，artifact `18389559401`，`chimera-c5.bin` 1,609,040 B sha256 `484b26030ac370c845caefe0384ec9a6a42b8ebde2c4cf08b0d233f0e6933f19`，`merged` 1,674,576 B sha256 `13629ceef3853e8b30034338ad15b0e9527ca52c5e1dad62ececedadc5fc3f7b`）。当前板上为 v0.16.5。
 
+### 4.4.16 v0.16.6 Beacon 不可用信道自动回退（`0.16.6-beaconfb`，当前已刷）
+
+**问题**：v0.16.5 在 5G ch149/ch157 上会直接报 `EVT:beacon.error`（本板 UNII-3 不可用），用户选中这些信道就只能失败。
+
+**改动**：目标信道被拒绝时（且频段切换成功），自动在同频段的常用信道里找一个可用的继续发 Beacon：
+
+- 2.4G 回退顺序：1 → 6 → 11 → 3 → 9
+- 5G 回退顺序：36 → 40 → 44 → 48
+- 成功则打印 `EVT:beacon.fallback:{"want":149,"use":36}`，任务正常 `done`；DS Parameter 里的信道也同步为实际使用的信道，避免帧内信道与实际发射信道不一致。
+- 全部回退都失败时才报 `EVT:beacon.error` + `state=error`。
+
+**实机验证（v0.16.6，COM5）**
+
+| 请求信道 | 结果 |
+|---|---|
+| 5G 149 | `EVT:beacon.fallback:{"want":149,"use":36}` → `sent=150`（3s），failed=0，done |
+| 5G 157 | `EVT:beacon.fallback:{"want":157,"use":36}` → `sent=150`，failed=0，done |
+| 5G 36 | 无 fallback，直接 `sent=150`，done |
+| 2.4G 14 | 无 fallback（本板接受），`sent=100`（2s） |
+| 2.4G 6 | 无 fallback，`sent=100` |
+
+**回退后可见性验证**：`run wifi.beacon 149 20 20 1`（请求 149 → 实际回退 36，预设模式）→ PC 强制扫描：基线 39 个 SSID → beacon 期间 46 个、新增 17 个，其中出现 `Get Free WiFi`、`Test-AP`、`IoT_Device` 三个预设伪 AP；设备 `sent=1000`（20s，50/s）。说明回退后的 Beacon 确实被其他设备收到。
+
+**CI/产物**：commit `17559dd`，run `53114923205` success，artifact `18391808385`；`chimera-c5.bin` 1,609,184 B（sha256 `d970b2ed450ea8327e99d19e40a5a8931f54653727a722ba5c4054851e125b74`）；`merged-chimera-c5.bin` 1,674,720 B（sha256 `e5fd5b19b90ba8be0020e15f1a06ce3a658fef9798a94f2764af323ac54345e9`）。已刷入 COM5 并实测。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。

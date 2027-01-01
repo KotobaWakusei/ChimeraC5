@@ -463,3 +463,11 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - **5G 端到端验证（预设 SSID 做标识）**：`run wifi.beacon 36 25 20 1`（预设模式）→ PC 基线 46 个 SSID（无预设名）→ beacon 期间 50 个、新增 17 个，含 `Test-AP` / `CCTV_CAM` / `IoT_Device` 全部 **WPA2-Personal**；设备 `sent=1250`（25s，50/s）。**这是 5G Beacon 被其他设备看到的直接证据。**
 - 产物（v0.16.5）：`chimera-c5.bin` 1,609,040 B sha256 `484b26030ac370c845caefe0384ec9a6a42b8ebde2c4cf08b0d233f0e6933f19`；`merged` 1,674,576 B sha256 `13629ceef3853e8b30034338ad15b0e9527ca52c5e1dad62ececedadc5fc3f7b`。**已刷 COM5。**
 - 后续可选：把 ch149/157 之类的“地区不可用信道”在 WebUI 里标注（或允许用户强制指定后由固件回退）；Beacon 加 HT/VHT Capabilities IE。
+
+## v0.16.6-beaconfb：Beacon 不可用信道自动回退（2027-01-01）
+
+- commit `17559dd`（CI run `53114923205` success，artifact `18391808385`）。
+- `beacon_task`：`set_channel` 失败且 band OK 时，按同频段常用信道依次重试（2.4G: 1/6/11/3/9；5G: 36/40/44/48），成功则用该信道并打印 `EVT:beacon.fallback:{"want":N,"use":M}`；`channel` 变量同步更新，保证 DS Parameter 与实际发射信道一致；全部失败才走 `EVT:beacon.error` + state=error。
+- 实机：ch149 → fallback 36（150 帧/3s）；ch157 → fallback 36；ch36 无 fallback；2.4G ch14 本板接受（100 帧/2s）。
+- 回退后 PC 可见性：`run wifi.beacon 149 20 20 1` → PC 新增 17 个 SSID，含预设 `Get Free WiFi`/`Test-AP`/`IoT_Device`；设备 sent=1000/20s。
+- 产物：`chimera-c5.bin` 1,609,184 B sha256 `d970b2ed450ea8327e99d19e40a5a8931f54653727a722ba5c4054851e125b74`；`merged` 1,674,720 B sha256 `e5fd5b19b90ba8be0020e15f1a06ce3a658fef9798a94f2764af323ac54345e9`。**已刷 COM5。**
