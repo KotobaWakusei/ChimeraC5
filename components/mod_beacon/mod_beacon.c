@@ -285,12 +285,13 @@ static void beacon_task(void *arg)
     /* v0.16.3：按目标信道切 band（2.4G / 5G），5G Beacon 是 C5 双频的独有能力 */
     /* v0.16.5：分别记录 band 与 channel 的错误码——上一版把 set_channel 的返回值
      * 丢掉了，导致 5G ch149 失败时错误事件里打印 err:"ESP_OK"，误导排查。 */
+    esp_err_t err = ESP_OK; /* TX 结果复用（循环内赋值） */
     esp_err_t err_band = radio_core_set_band((radio_band_t)s_band);
     esp_err_t err_ch = (err_band == ESP_OK) ? radio_core_set_channel(s_channel) : err_band;
     if (err_band == ESP_OK && err_ch == ESP_OK) {
         ch_ok = true;
     } else {
-        esp_err_t err = (err_band != ESP_OK) ? err_band : err_ch;
+        esp_err_t setup_err = (err_band != ESP_OK) ? err_band : err_ch;
         ESP_LOGE(TAG, "set band/channel %u (band %u) failed", (unsigned)s_channel, (unsigned)s_band);
         /*
          * v0.16.4：切换 band/信道失败时不能静默返回 0 帧。实机发现 5G ch149 在本板
@@ -298,7 +299,7 @@ static void beacon_task(void *arg)
          * 现在打印明确错误事件，且任务状态记为 error（WebUI/桌面都能显示）。
          */
         printf("EVT:beacon.error:{\"ch\":%u,\"band\":%u,\"err\":\"%s\",\"err_band\":\"%s\"}\n",
-               (unsigned)s_channel, (unsigned)s_band, esp_err_to_name(err), esp_err_to_name(err_band));
+               (unsigned)s_channel, (unsigned)s_band, esp_err_to_name(setup_err), esp_err_to_name(err_band));
     }
 
     uint8_t frame[BEACON_MAX_FRAME];
