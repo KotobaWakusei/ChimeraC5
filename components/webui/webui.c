@@ -806,7 +806,9 @@ static esp_err_t attack_start_post(httpd_req_t *req)
         if (form_get(body, "mode", val, sizeof(val))) mode = strtol(val, NULL, 10);
         if (form_get(body, "interval", val, sizeof(val))) interval = strtol(val, NULL, 10);
         if (form_get(body, "secs", val, sizeof(val))) secs = strtol(val, NULL, 10);
-        if (ch < 1 || ch > 13 || (mode != 0 && mode != 1) ||
+        /* v0.16.3：Beacon 支持 5G（1-14 或 32-177） */
+        if (ch < 1 || ch > 177 || !radio_core_channel_valid((radio_band_t)(ch >= 32 ? 1 : 0), (uint8_t)ch) ||
+            (mode != 0 && mode != 1) ||
             interval < 10 || interval > 1000 || secs < 0 || secs > 3600) {
             return reply_bad(req, "beacon params");
         }

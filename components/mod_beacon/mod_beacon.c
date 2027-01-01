@@ -39,6 +39,7 @@ static volatile bool s_cancel = false;
 static volatile bool s_busy = false;
 static TaskHandle_t s_task = NULL;
 static uint8_t s_channel = 6;
+static uint8_t s_band = 0; /* 0 = 2.4g, 1 = 5g */
 static uint8_t s_mode = 0;
 static uint16_t s_interval_ms = 50;
 static uint16_t s_secs = 30;
@@ -52,8 +53,11 @@ void mod_beacon_get_status(mod_beacon_status_t *out)
 
 void mod_beacon_configure(uint8_t channel, uint8_t mode, uint16_t interval_ms, uint16_t secs)
 {
-    if (channel < 1 || channel > 13) {
+    /* v0.16.3：支持 5GHz。信道 <= 14 视为 2.4G，>= 32 视为 5G（与 radio_core 一致）。 */
+    uint8_t band = (channel >= 32) ? 1 : 0;
+    if (!radio_core_channel_valid((radio_band_t)band, channel)) {
         channel = 6;
+        band = 0;
     }
     if (interval_ms < 10) {
         interval_ms = 10;
@@ -62,11 +66,13 @@ void mod_beacon_configure(uint8_t channel, uint8_t mode, uint16_t interval_ms, u
         interval_ms = 1000;
     }
     s_channel = channel;
+    s_band = band;
     s_mode = mode ? 1 : 0;
     s_interval_ms = interval_ms;
     s_secs = secs;
     portENTER_CRITICAL(&s_lock);
     s_st.channel = channel;
+    s_st.band = band;
     s_st.mode = s_mode;
     s_st.interval_ms = interval_ms;
     s_st.secs = secs;
@@ -276,11 +282,12 @@ static void beacon_task(void *arg)
     (void)arg;
 
     bool ch_ok = false;
-    esp_err_t err = radio_core_set_band(RADIO_BAND_2G);
+    /* v0.16.3：按目标信道切 band（2.4G / 5G），5G Beacon 是 C5 双频的独有能力 */
+    esp_err_t err = radio_core_set_band((radio_band_t)s_band);
     if (err == ESP_OK && radio_core_set_channel(s_channel) == ESP_OK) {
         ch_ok = true;
     } else {
-        ESP_LOGE(TAG, "set channel %u failed", (unsigned)s_channel);
+        ESP_LOGE(TAG, "set band/channel %u (band %u) failed", (unsigned)s_channel, (unsigned)s_band);
     }
 
     uint8_t frame[BEACON_MAX_FRAME];
@@ -401,8 +408,10 @@ static esp_err_t beacon_run(int argc, char **argv)
     /* CLI：run wifi.beacon [ch] [secs] [interval_ms] [mode 0|1] [--authorized] */
     if (argc >= 1) {
         long ch = strtol(argv[0], NULL, 10);
-        if (ch < 1 || ch > 13) {
-            printf("usage: run wifi.beacon [ch 1-13] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
+        /* v0.16.3：允许 1-14（2.4G）或 32-177（5G） */
+        if (ch < 1 || ch > 177 ||
+            !radio_core_channel_valid((radio_band_t)(ch >= 32 ? 1 : 0), (uint8_t)ch)) {
+            printf("usage: run wifi.beacon [ch 1-14|32-177] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
             return ESP_ERR_INVALID_ARG;
         }
         chimera_settings_t sc;
@@ -425,7 +434,7 @@ static esp_err_t beacon_run(int argc, char **argv)
         }
         (void)consumed;
         if (secs < 0 || secs > 3600 || itv < 10 || itv > 1000 || (mode != 0 && mode != 1)) {
-            printf("usage: run wifi.beacon [ch 1-13] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
+            printf("usage: run wifi.beacon [ch 1-14|32-177] [secs] [interval_ms] [mode 0|1] [--authorized]\n");
             return ESP_ERR_INVALID_ARG;
         }
         mod_beacon_configure((uint8_t)ch, (uint8_t)mode, (uint16_t)itv, (uint16_t)secs);

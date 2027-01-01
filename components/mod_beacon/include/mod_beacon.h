@@ -22,8 +22,9 @@ typedef struct {
     uint32_t sent;
     uint32_t failed;
     uint8_t  channel;
-    uint8_t  mode;
-    uint16_t interval_ms;
+uint8_t  mode;
+uint8_t  band;       /* 0 = 2.4g, 1 = 5g（由 channel 推断） */
+uint16_t interval_ms;
     uint16_t secs;       /* 0 = 持续到手动 stop */
 } mod_beacon_status_t;
 
