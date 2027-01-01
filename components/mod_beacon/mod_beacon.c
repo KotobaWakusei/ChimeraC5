@@ -288,6 +288,13 @@ static void beacon_task(void *arg)
         ch_ok = true;
     } else {
         ESP_LOGE(TAG, "set band/channel %u (band %u) failed", (unsigned)s_channel, (unsigned)s_band);
+        /*
+         * v0.16.4：切换 band/信道失败时不能静默返回 0 帧。实机发现 5G ch149 在本板
+         * 被驱动/地区规则拒绝，旧实现会立刻“done”且 sent=0，用户以为成功。
+         * 现在打印明确错误事件，且任务状态记为 error（WebUI/桌面都能显示）。
+         */
+        printf("EVT:beacon.error:{\"ch\":%u,\"band\":%u,\"err\":\"%s\"}\n",
+               (unsigned)s_channel, (unsigned)s_band, esp_err_to_name(err));
     }
 
     uint8_t frame[BEACON_MAX_FRAME];
@@ -385,6 +392,7 @@ static void beacon_task(void *arg)
     if (thermal_stop) {
         printf("EVT:beacon.thermal:{\"state\":\"stopped\"}\n");
     }
+    const bool setup_failed = !ch_ok;
     bool cancelled = s_cancel || thermal_stop;
     (void)radio_core_restore_default_ap();
 
@@ -394,7 +402,7 @@ static void beacon_task(void *arg)
     s_cancel = false;
     portEXIT_CRITICAL(&s_lock);
     printf("EVT:task.state:{\"tool\":\"wifi.beacon\",\"state\":\"%s\"}\n",
-           cancelled ? "cancelled" : "done");
+           setup_failed ? "error" : (cancelled ? "cancelled" : "done"));
     chimera_radio_release("wifi.beacon");
     portENTER_CRITICAL(&s_lock);
     s_busy = false;
