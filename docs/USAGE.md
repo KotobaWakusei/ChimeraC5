@@ -616,6 +616,38 @@ idf.py build
 
 **CI/产物**：commit `a713ab9`，firmware-builds run `53101807132` success，artifact `18387330193`；`chimera-c5.bin` 1,608,688 B（sha256 `064655a7e063bf6daf8ea799bdd287b004a257f0e2a537d122a9ba146fd6aebf`）；`merged-chimera-c5.bin` 1,674,224 B（sha256 `f1c7df15d887bef26b50690fc716a1a1017b76fcc3db74076f36bb48a843326f`）。已刷入 COM5 并实测。
 
+### 4.4.15 v0.16.3–v0.16.5 Beacon 支持 5GHz + 错误上报修复（`0.16.5-beacon5g`，当前已刷）
+
+**功能：Beacon 支持 5GHz（v0.16.3）**
+
+- `mod_beacon_configure()` 现在按信道推断频段（`<= 14` → 2.4G，`>= 32` → 5G），任务启动时调 `radio_core_set_band()` 切到对应频段；CLI 用法变为 `run wifi.beacon [ch 1-14|32-177] ...`，WebUI 信道输入放宽到 1–177 并在提示里标注“1–14 = 2.4G，32–177 = 5G”，`/api/attack/start` 的 beacon 校验也改用 `radio_core_channel_valid()`。
+- 实机：`wifi.beacon 36 …`（5G）与 `wifi.beacon 6 …`（2.4G）都是 100 帧/2s、failed=0。
+
+**5G 信道实测可用性（重要）**
+
+| 信道 | 结果 |
+|---|---|
+| 36（UNII-1）、44（UNII-1） | ✅ 正常发出（100 帧/2s，failed=0） |
+| 149（UNII-3）、157（UNII-3） | ❌ `radio_core_set_channel` 返回 `ESP_ERR_INVALID_ARG`（band 切换本身 OK）——本板/当前地区配置下 UNII-3 不可用 |
+
+**错误上报修复（v0.16.4 + v0.16.5）**
+
+- v0.16.4：切换频段/信道失败时不再静默“done + sent=0”，改为打印 `EVT:beacon.error:{"ch":…,"band":…,"err":"…"}`，`EVT:task.state` 记为 **`error`**（WebUI/桌面 1.6.1 均可显示）。
+- v0.16.5：修复上一版错误事件里 `err` 恒为 `ESP_OK` 的问题（`set_channel` 的返回值被丢弃），并把 band 与 channel 的错误码分开输出。现在 ch149 显示 `"err":"ESP_ERR_INVALID_ARG","err_band":"ESP_OK"`，能直接判断是信道而不是频段被拒。
+- 期间 v0.16.5 首次提交（`f260cb2`）CI 构建失败：`mod_beacon.c:347: 'err' undeclared`（重构时把共享的 `err` 变量挪进了 else 作用域），已由 `c7efef9` 修复并通过。
+
+**5G Beacon 端到端验证（用预设 SSID 做标识）**
+
+- 方法：`run wifi.beacon 36 25 20 1 --authorized`（5G ch36，预设 SSID 模式），PC 侧 `WlanScan` 强制扫描后读 `netsh wlan show networks mode=bssid`。
+- 结果：基线 46 个 SSID（不含这些预设名）→ beacon 期间可见 50 个，新增 17 个，其中明确出现本次伪造的预设名：
+  - `Test-AP` → **WPA2-Personal**
+  - `CCTV_CAM` → **WPA2-Personal**
+  - `IoT_Device` → **WPA2-Personal**
+- 设备侧 `EVT:beacon.stat:{"sent":1250,"failed":0}`（25s → 50 帧/秒）。
+- **结论**：5GHz Beacon 泛洪确实被其他设备收到并显示为 WPA2 伪 AP；这是 5G 双频能力的直接证据（2.4G 版见 4.4.13 / 4.4.14）。
+
+**CI/产物**：v0.16.3 `c7390d7`（run 53108485271，sha256 merged `8c9e046c…d64658`）；v0.16.4 `392ed34`（run 53109145093，sha256 `aa2c50c7…36c8cfa9`）；v0.16.5 `c7efef9`（run 53110382071 success，artifact `18389559401`，`chimera-c5.bin` 1,609,040 B sha256 `484b26030ac370c845caefe0384ec9a6a42b8ebde2c4cf08b0d233f0e6933f19`，`merged` 1,674,576 B sha256 `13629ceef3853e8b30034338ad15b0e9527ca52c5e1dad62ececedadc5fc3f7b`）。当前板上为 v0.16.5。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。

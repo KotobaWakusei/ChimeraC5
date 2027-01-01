@@ -452,3 +452,14 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - → RSN IE 生效且开关有效；测后已恢复 `beacon_rsn=1`。
 - 产物：`chimera-c5.bin` 1,608,688 B sha256 `064655a7e063bf6daf8ea799bdd287b004a257f0e2a537d122a9ba146fd6aebf`；`merged` 1,674,224 B sha256 `f1c7df15d887bef26b50690fc716a1a1017b76fcc3db74076f36bb48a843326f`。**已刷 COM5，beacon_rsn=1，boot_scan=1，空闲。**
 - 后续可选：Beacon 支持 5G 信道（`beacon_run` 目前只校验 1-13，`radio_core_channel_valid` 5G 已支持 32-177）；Beacon 加 HT/VHT Capabilities IE 让伪 AP 显示 Wi-Fi 4/5 速率能力。
+
+## v0.16.3–v0.16.5：Beacon 5GHz + 错误上报修复 + 5G 端到端验证（2027-01-01）
+
+- v0.16.3（`c7390d7`，run 53108485271）：`mod_beacon` 按信道推断 band（`<=14`→2.4G，`>=32`→5G），任务里 `radio_core_set_band()`；CLI/WebUI/API 校验改用 `radio_core_channel_valid`；`s_st.band` 新增。
+- v0.16.4（`392ed34`，run 53109145093）：切换失败不再静默 done/sent=0，打印 `EVT:beacon.error` 并让 `EVT:task.state` 为 `error`。
+- v0.16.5（`c7efef9`，run 53110382071）：修复错误事件里 `err` 恒为 ESP_OK（`set_channel` 返回值被丢），拆成 `err` + `err_band`。
+  - 期间 `f260cb2` 的 CI **failure**：`mod_beacon.c:347: 'err' undeclared`（重构把共享 err 挪进 else 作用域），`c7efef9` 修复。
+- **5G 信道实测**：ch36 / ch44 正常（100 帧/2s，failed=0）；**ch149 / ch157 失败**：`EVT:beacon.error:{"ch":149,"band":1,"err":"ESP_ERR_INVALID_ARG","err_band":"ESP_OK"}` → 本板/当前地区配置下 UNII-3 不可用（band 切换 OK，set_channel 拒绝）。
+- **5G 端到端验证（预设 SSID 做标识）**：`run wifi.beacon 36 25 20 1`（预设模式）→ PC 基线 46 个 SSID（无预设名）→ beacon 期间 50 个、新增 17 个，含 `Test-AP` / `CCTV_CAM` / `IoT_Device` 全部 **WPA2-Personal**；设备 `sent=1250`（25s，50/s）。**这是 5G Beacon 被其他设备看到的直接证据。**
+- 产物（v0.16.5）：`chimera-c5.bin` 1,609,040 B sha256 `484b26030ac370c845caefe0384ec9a6a42b8ebde2c4cf08b0d233f0e6933f19`；`merged` 1,674,576 B sha256 `13629ceef3853e8b30034338ad15b0e9527ca52c5e1dad62ececedadc5fc3f7b`。**已刷 COM5。**
+- 后续可选：把 ch149/157 之类的“地区不可用信道”在 WebUI 里标注（或允许用户强制指定后由固件回退）；Beacon 加 HT/VHT Capabilities IE。
