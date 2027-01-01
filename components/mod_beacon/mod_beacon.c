@@ -288,6 +288,31 @@ static void beacon_task(void *arg)
     esp_err_t err = ESP_OK; /* TX 结果复用（循环内赋值） */
     esp_err_t err_band = radio_core_set_band((radio_band_t)s_band);
     esp_err_t err_ch = (err_band == ESP_OK) ? radio_core_set_channel(s_channel) : err_band;
+    uint8_t channel = s_channel;
+    /*
+     * v0.16.6：目标信道被地区规则拒绝时自动回退到同频段的常用信道。
+     * 实机在 5G ch149/ch157 上得到 ESP_ERR_INVALID_ARG（UNII-3 不可用），旧版本整段失败、
+     * 用户只看到 error。现在先试同频段的 1/6/11（2.4G）或 36/40/44/48（5G），
+     * 成功就继续用该信道发 Beacon，并打印 EVT:beacon.fallback 提示实际信道。
+     */
+    if (err_band == ESP_OK && err_ch != ESP_OK) {
+        static const uint8_t fb_2g[] = {1, 6, 11, 3, 9};
+        static const uint8_t fb_5g[] = {36, 40, 44, 48};
+        const uint8_t *fb = (s_band == 0) ? fb_2g : fb_5g;
+        const int nfb = (s_band == 0) ? (int)(sizeof(fb_2g)) : (int)(sizeof(fb_5g));
+        for (int i = 0; i < nfb; i++) {
+            if (fb[i] == s_channel) {
+                continue;
+            }
+            if (radio_core_set_channel(fb[i]) == ESP_OK) {
+                channel = fb[i];
+                err_ch = ESP_OK;
+                printf("EVT:beacon.fallback:{\"want\":%u,\"use\":%u}\n",
+                       (unsigned)s_channel, (unsigned)channel);
+                break;
+            }
+        }
+    }
     if (err_band == ESP_OK && err_ch == ESP_OK) {
         ch_ok = true;
     } else {
@@ -304,7 +329,6 @@ static void beacon_task(void *arg)
 
     uint8_t frame[BEACON_MAX_FRAME];
     uint8_t mode = s_mode;
-    uint8_t channel = s_channel;
     chimera_settings_t sc;
     chimera_settings_load(&sc);
     const bool wpa2 = (sc.beacon_rsn != 0); /* 默认伪装 WPA2-PSK（带 RSN IE + Privacy 位） */
