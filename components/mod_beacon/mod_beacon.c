@@ -19,7 +19,7 @@
 
 #define BEACON_TASK_STACK 3072
 #define BEACON_TASK_PRIO  5
-#define BEACON_MAX_FRAME  160
+#define BEACON_MAX_FRAME  220   /* v0.16.7：加 HT Capabilities/Operation 后最长约 163B（SSID 32 + RSN） */
 
 static const char *TAG = "beacon";
 
@@ -273,6 +273,31 @@ static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, u
         f[p++] = 0x01; f[p++] = 0x00;             /* AKM count 1 */
         f[p++] = 0x00; f[p++] = 0x0f; f[p++] = 0xac; f[p++] = 0x02; /* PSK */
         f[p++] = 0x00; f[p++] = 0x00;             /* RSN capabilities */
+    }
+    /*
+     * v0.16.7：HT Capabilities(45, 26B) + HT Operation(61, 22B)，让伪 AP 在扫描端
+     * 显示为 802.11n 能力（现代路由器几乎都带 HT IE；只发 legacy rates 的 AP 会显得老旧）。
+     * HT Cap 用真实 AP 的常见组合：20/40MHz、SGI20/40、A-MPDU、MCS0-7（1 空间流）。
+     * HT Operation 的 primary channel 跟随实际发射信道。
+     */
+    f[p++] = 0x2d; /* HT Capabilities */
+    f[p++] = 26;
+    f[p++] = 0x6c; f[p++] = 0x09;                         /* HT cap info */
+    f[p++] = 0x1b;                                        /* A-MPDU params */
+    for (int i = 0; i < 16; i++) {                        /* supported MCS set */
+        f[p++] = (i < 2) ? 0xff : 0x00;
+    }
+    f[p++] = 0x00; f[p++] = 0x00;                         /* HT extended caps */
+    f[p++] = 0x00; f[p++] = 0x00; f[p++] = 0x00; f[p++] = 0x00; /* TX beamforming */
+    f[p++] = 0x00;                                        /* ASEL */
+    f[p++] = 0x3d; /* HT Operation */
+    f[p++] = 22;
+    f[p++] = channel;                                     /* primary channel */
+    for (int i = 0; i < 5; i++) {                         /* HT operation info */
+        f[p++] = 0x00;
+    }
+    for (int i = 0; i < 16; i++) {                        /* basic MCS set */
+        f[p++] = 0x00;
     }
     return p;
 }
