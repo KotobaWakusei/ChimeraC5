@@ -210,7 +210,7 @@ static void stats_print(void)
 }
 
 static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, uint8_t ssid_len,
-                           uint8_t channel, uint16_t seq)
+                           uint8_t channel, uint16_t seq, bool wpa2)
 {
     size_t p = 0;
     memset(f, 0, 24 + 12 + 64 + 16);
@@ -227,7 +227,9 @@ static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, u
     p += 8;
     f[p++] = 0x64; /* beacon interval 100 TU */
     f[p++] = 0x00;
-    f[p++] = 0x01; /* capability: ESS */
+    /* capability: ESS + Privacy(bit4)。带 RSN IE 时必须置 Privacy，否则扫描端
+     * 既看不到加密标记也不会把它当作 WPA2 网络（v0.16.2）。 */
+    f[p++] = (uint8_t)(0x01 | (wpa2 ? 0x10 : 0x00));
     f[p++] = 0x04;
     /* SSID IE */
     f[p++] = 0x00;
@@ -249,6 +251,23 @@ static size_t build_beacon(uint8_t *f, const uint8_t *bssid, const char *ssid, u
     f[p++] = 0x05;
     f[p++] = 0x04;
     f[p++] = 0x00; f[p++] = 0x01; f[p++] = 0x00; f[p++] = 0x00;
+    /*
+     * v0.16.2：可选 RSN IE（WPA2-PSK + CCMP），让伪 AP 在扫描列表里显示为加密网络。
+     * 真实环境里开放 AP 占比很低，纯开放伪 AP 一眼可疑，且现代手机会对开放网络告警。
+     * 结构：ID 0x30 | len 0x14 | ver 1 | group CCMP | pairwise cnt 1 + CCMP |
+     *       AKM cnt 1 + PSK | RSN caps 0      —— 共 22 字节。
+     */
+    if (wpa2) {
+        f[p++] = 0x30; /* RSN element */
+        f[p++] = 20;
+        f[p++] = 0x01; f[p++] = 0x00;             /* version 1 */
+        f[p++] = 0x00; f[p++] = 0x0f; f[p++] = 0xac; f[p++] = 0x04; /* group: CCMP */
+        f[p++] = 0x01; f[p++] = 0x00;             /* pairwise count 1 */
+        f[p++] = 0x00; f[p++] = 0x0f; f[p++] = 0xac; f[p++] = 0x04; /* CCMP */
+        f[p++] = 0x01; f[p++] = 0x00;             /* AKM count 1 */
+        f[p++] = 0x00; f[p++] = 0x0f; f[p++] = 0xac; f[p++] = 0x02; /* PSK */
+        f[p++] = 0x00; f[p++] = 0x00;             /* RSN capabilities */
+    }
     return p;
 }
 
@@ -267,6 +286,9 @@ static void beacon_task(void *arg)
     uint8_t frame[BEACON_MAX_FRAME];
     uint8_t mode = s_mode;
     uint8_t channel = s_channel;
+    chimera_settings_t sc;
+    chimera_settings_load(&sc);
+    const bool wpa2 = (sc.beacon_rsn != 0); /* 默认伪装 WPA2-PSK（带 RSN IE + Privacy 位） */
     const int64_t interval_us = (int64_t)s_interval_ms * 1000LL;
     uint32_t ok = 0, fail = 0;
     int preset_next = 0;
@@ -303,7 +325,7 @@ static void beacon_task(void *arg)
             }
         }
 
-        size_t len = build_beacon(frame, slot->bssid, slot->ssid, slot->ssid_len, channel, slot->seq++);
+        size_t len = build_beacon(frame, slot->bssid, slot->ssid, slot->ssid_len, channel, slot->seq++, wpa2);
         err = esp_wifi_80211_tx(WIFI_IF_AP, frame, (int)len, true);
         if (err == ESP_OK) {
             ok++;

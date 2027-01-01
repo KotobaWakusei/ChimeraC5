@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>ChimeraC5</title>
-<link rel="stylesheet" href="/style.css?v=0.16.1">
+<link rel="stylesheet" href="/style.css?v=0.16.2">
 </head>
 <body>
 <header id="topbar">
@@ -387,6 +387,9 @@
           <label class="blk"><span data-i18n="set.beacon_interval">Beacon 泛洪默认间隔（ms，10–1000）</span>
             <input name="beacon_interval_ms" type="number" min="10" max="1000" step="10" required>
           </label>
+          <label class="blk chk"><input name="beacon_rsn" type="checkbox">
+            <span data-i18n="set.beacon_rsn">Beacon 伪 AP 伪装 WPA2 加密（带 RSN IE，默认开；关闭则为开放网络）</span>
+          </label>
           <label class="blk"><span data-i18n="set.ble_spam_ms">BLE 刷屏广播间隔（ms，10–1000）</span>
             <input name="ble_spam_ms" type="number" min="10" max="1000" step="10" required>
           </label>
@@ -462,6 +465,6 @@
     <p class="note" data-i18n="about.legal">ChimeraC5 — ESP32-C5 双频无线安全固件。仅限你自己的网络或已获得书面授权的目标；请遵守当地法律。</p>
   </section>
 </main>
-<script src="/app.js?v=0.16.1"></script>
+<script src="/app.js?v=0.16.2"></script>
 </body>
 </html>
