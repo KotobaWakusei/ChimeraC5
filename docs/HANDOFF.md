@@ -412,3 +412,19 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
   - `location.hash='#attack'`（mock authflood running/cooling/sent=50/failed=1）→ `st-authflood`=“冷却中… 50 / ✗1”，启动按钮 disabled，停止按钮可见；`st-deauth`/`st-blespam` 待机。
   - Runtime.exceptionThrown / console error = 0。
   - 结论：v0.15.1 的 sticky validation 修复、v0.15.2 的温度色阈值逻辑在真实浏览器引擎中通过；仍未在设备端（实际固件 + 实际 Wi-Fi）验证。
+
+## v0.15.2 刷机 + v0.16.0 Deauth reason 轮换（2027-01-01）
+
+### v0.15.2-webui 终于刷入
+- 板子 USB 恢复（`USB\VID_303A&PID_1001` 的 MI_00 Ports / MI_02 JTAG / Composite 均 OK，COM5 回来）后刷 `ci_v152\merged-chimera-c5.bin`（sha256 `358a51d9…4101c42`，esptool 校验通过）。
+- 启动 `ChimeraC5 v0.15.2-webui`；传感器 ready；`boot_scan=1` 自动扫描（2.4G 52 + 5G 13 AP，BLE done）；`thr_c=80 stp_c=90`；`TEMP 30.1°C ok`；heap ≈ 87 KB。
+- **信道截断修复实机确认**：`run wifi.deauth ... 292 5g 1 --authorized` → `err: invalid channel 292 for band 5g`（旧版会 `(uint8_t)292 → 36` 误接受）。Deauth 1s = 200/0。
+
+### v0.16.0-deauthrot（commit `97c67ce`，CI run `53093762804` success，artifact `18383112245`）
+- 新增 `deauth_rot`（NVS 键 `d_rot`，0/1，默认 0）：为 1 时 Deauth 每帧轮换 reason `1/3/6/7/8`；`mod_deauth.c` 里 burst 循环改 `frame[24]`（并清 `frame[25]`），不重建整帧，节拍不受影响。灵感来自 esp32-c5-wifi-toolkit 的 `REASONS[]` 轮换。
+- 接线：`chimera_settings_t.deauth_rot` + defaults/sanitize/load/save；`cmd_bus.c` `get/set deauth_rot`（0/1，非法拒绝）；`webui.c` `/api/settings` JSON + POST（`apply_num(..., 0, 1, F_BOOL, ...)`）；`index.html` 复选框；`app.js` fillForm/buildFormBody + zh/en/ja i18n。
+- 实机（已刷 v0.16.0，COM5）：`deauth_rot=0` → Deauth 1s 200/0；`set deauth_rot 1` → Deauth 2s `204@1s / 400`、failed=0（帧速不变）；`set deauth_rot 2` → `refused: invalid deauth_rot (0|1)`；恢复 `deauth_rot=0`；`TEMP 33.1°C ok`。
+- Headless Edge + mock：`deauth_rot=1` 回填复选框勾选；取消勾选提交 → `POST /api/settings` body 含 `deauth_rot=0&deauth_reason=7`；JS 异常 0。
+- 静态审计：表单 23 字段 = buildFormBody = settings_post（三方完全一致）；124 个 data-i18n 三语齐全；esprima / tree-sitter / HTML id 审计全过。
+- 产物：`chimera-c5.bin` 1,606,752 B sha256 `c9963ed34be15b0c7884d5213fef3d2d108072cd368461dd31a2b303afc4b5a8`；`merged` 1,672,288 B sha256 `60b9b4e051a58afea5d2627e94ff942ff4ddecd65a5dc3c69aa0ffc62966306d`。**已刷 COM5，boot_scan=1，deauth_rot=0，空闲**。
+- 待办：reason 轮换对战真实客户端的掉线效果（需第二台授权 AP + 客户端）；设备端 WebUI 目检（受“不连设备热点”限制）。

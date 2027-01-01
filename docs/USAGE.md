@@ -1,6 +1,6 @@
-# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值 + WebUI 校验修复，v0.15.2）
+# ChimeraC5 使用说明（全能 WebUI + 攻击/监听工具 + 桌面串口控制软件 + PCAP/设置命令 + 板载 LED + 扩展攻击包 + BLE 攻击包 + 攻击实现优化 + C5 TX 补丁 + BOOT 按键/开机扫描 + 芯片温度/热保护 + Authflood 节流 + 可配置热阈值 + WebUI 校验修复 + Deauth reason 轮换，v0.16.0）
 
-> 适用版本：`0.15.2-webui`（commit 见仓库 main 分支）
+> 适用版本：`0.16.0-deauthrot`（commit 见仓库 main 分支）
 > 硬件：ESP32-C5 开发板（XIAO ESP32-C5 / ESP32-C5-DevKitC-1 等，8MB Flash），一根 USB-C 数据线
 > 合规提醒：仅限你自己的网络/设备，或已获得**书面授权**的测试目标。
 
@@ -557,6 +557,25 @@ idf.py build
   - **sticky customValidity 修复验证**：设 `thr_c=80, stp_c=70` 并派发 submit → `stp_c.validationMessage = 'stp_c must be > thr_c'`；把 stp_c 改为 85 并派发 input → `validationMessage=''`、`form.checkValidity()=true`；再次提交 → 真实发出 `POST /api/settings`，请求体含 `thr_c=80&stp_c=85`，状态显示“已保存…”（若有旧 v0.15.0 的粘性 bug，这里会卡在 `reportValidity()` 不发请求）。
   - **冷却显示验证**：切到 `#attack`（mock `authflood.running=true, cooling=true, sent=50, failed=1`）→ `st-authflood` 文本为 `冷却中… 50 / ✗1`，authflood 启动按钮 disabled、停止按钮可见。
   - 全程 `Runtime.exceptionThrown` / console error = **0**；说明新 WebUI JS 在真实 Chromium 引擎中无运行时异常。
+
+### 4.4.12 v0.15.2 刷入验证与 v0.16.0 Deauth reason 轮换（`0.16.0-deauthrot`，当前已刷）
+
+**v0.15.2-webui 刷入验证（COM5 重新出现后）**
+
+- 板子 USB 恢复后（`USB\VID_303A&PID_1001` 三个接口均 OK）刷入 `ci_v152\merged-chimera-c5.bin`（1,670,960 B，sha256 `358a51d9…4101c42`，刷写校验通过）。
+- 启动：`ChimeraC5 v0.15.2-webui`，温度传感器 ready，`boot_scan=1` 自动扫描完成（2.4G 52 + 5G 13 个 AP，BLE done）；`thr_c=80, stp_c=90, boot_scan=1`；`TEMP:{"ok":true,"temp_c":30.1,"state":"ok"}`；heap ≈ 87 KB。
+- **v0.15.2 的信道截断修复实机生效**：`run wifi.deauth ac:a2:6a:24:1e:e5 292 5g 1 --authorized` → `err: invalid channel 292 for band 5g`（v0.15.1 及以前会因 `(uint8_t)292 == 36` 被误接受）。
+- Deauth 1s 回归：`sent=200, failed=0`。
+
+**v0.16.0 新增：Deauth reason 轮换（可选，默认关）**
+
+- 新增设置 `deauth_rot`（0/1，默认 0）：为 1 时 Deauth 每一帧轮换 reason `1/3/6/7/8`，而不是整段只用 `deauth_reason`。参考同类 C5 固件（esp32-c5-wifi-toolkit）的做法——部分客户端/AP 只对特定 reason code 响应，单 reason 重复发送时个别设备会忽略并保持连接。默认关闭，保持旧行为兼容。
+- 生效方式：`set deauth_rot 1`（重启后仍保留，NVS 键 `d_rot`）或 WebUI「设置 → 主动测试参数」勾选「Deauth 每帧轮换 reason」；`/api/settings` JSON 新增 `deauth_rot`。
+- 实机验证（v0.16.0，COM5）：`deauth_rot=0` 时 Deauth 1s → 200/0；`set deauth_rot 1` 后 Deauth 2s → `204@1s / 400 终值, failed=0`（帧速不变，证明轮换不影响节拍）；`set deauth_rot 2` → `refused: invalid deauth_rot (0|1)`；随后恢复 `deauth_rot=0`；`TEMP` 33.1°C ok。
+- Headless Edge + 本地 mock 验证新增字段：mock `deauth_rot=1` 时设置页复选框为勾选；取消勾选后提交实际发出 `POST /api/settings`，body 含 `deauth_rot=0&deauth_reason=7`；JS 异常 0。
+- 静态审计：设置表单 23 个字段、`buildFormBody`、`settings_post` 三方字段集合完全一致（无多余/缺失）；i18n 124 个 `data-i18n` key 三语齐全；`webui_audit.py` / `webui_fields_audit.py` / esprima / tree-sitter 全部通过。
+- CI/产物：commit `97c67ce`，firmware-builds run `53093762804` success，artifact `18383112245`；`chimera-c5.bin` 1,606,752 B（sha256 `c9963ed34be15b0c7884d5213fef3d2d108072cd368461dd31a2b303afc4b5a8`）；`merged-chimera-c5.bin` 1,672,288 B（sha256 `60b9b4e051a58afea5d2627e94ff942ff4ddecd65a5dc3c69aa0ffc62966306d`）。已刷入 COM5 并实测。
+- 未做：reason 轮换对真实客户端断开效果的对比（需要第二台授权 AP + 客户端）；`deauth_rot` 在 WebUI 设备端（实际固件页面）的目检仍受“不连设备热点”限制。
 
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
