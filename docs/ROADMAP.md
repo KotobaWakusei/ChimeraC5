@@ -100,3 +100,4 @@
 - [x] v0.15.2 刷入验证：COM5 恢复后刷入并确认信道截断修复（292 → invalid channel）、温度/设置正常、Deauth 200/0
 - [x] v0.16.0-deauthrot：新增可选 `deauth_rot`（每帧轮换 reason 1/3/6/7/8，默认关）；NVS/CLI/API/WebUI 全接线；实机验证帧速不变（2s 400/0）、非法值拒绝；已刷 COM5。详见 `docs/USAGE.md` 4.4.12
 - [x] v0.16.1-vendorssid：Beacon 随机模式改为厂商风格 SSID（24 模板 + 80% 概率）；端到端验证 PC 强制扫描可见伪 AP（`DIRECT-5n8b`、`CMCC-y9Q7`，基线 43 → 46 个 SSID）；已刷 COM5
+- [x] v0.16.2-rsn：Beacon 伪 AP 默认伪装 WPA2（RSN IE + Privacy 位），`beacon_rsn` 可切开放；PC 对照实验确认 `WPA2-Personal` / `Open` 随开关变化；已刷 COM5

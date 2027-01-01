@@ -440,3 +440,15 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 回归：mode 0/1 各 2s 均 100/0；Deauth 1s 正常；TEMP 33.1°C；deauth_rot=0。
 - 产物：`chimera-c5.bin` 1,607,440 B sha256 `47566c093bf8e18a2f4483d629db931af5c776c6350fc00247932e04772e89a2`；`merged` 1,672,976 B sha256 `c2196ad21e10c84c61389392fab9395094810a9a5500d0e4004dfcdd14ac38d3`。**已刷 COM5，boot_scan=1，空闲。**
 - 后续可选：把 beacon 的 RSN IE 补上（让伪 AP 在扫描列表里显示为 WPA2 加密，更像真实 AP）；beacon 支持 5G 信道（目前只校验 1-13）。
+
+## v0.16.2-rsn：Beacon 伪装 WPA2（RSN IE）+ 对照实验（2027-01-01）
+
+- commit `a713ab9`（CI run `53101807132` success，artifact `18387330193`）。
+- `build_beacon()` 增加 `bool wpa2`：capability 置 Privacy(0x10)，并在 TIM 之后追加 22 字节 RSN IE（0x30/20：ver 1、group CCMP 00-0F-AC-04、pairwise 1+CCMP、AKM 1+PSK、caps 0）。`beacon_task` 启动时读 `sc.beacon_rsn` 决定。
+- 新设置 `beacon_rsn`（`b_rsn`，默认 1）：settings / CLI / `/api/settings` / WebUI 全接线。
+- **对照实验（PC 强制扫描读 Authentication）**：
+  - `beacon_rsn=1`：基线 39 → beacon 期间 54，新增 25 个，全部 `WPA2-Personal`（`ChinaNet-TWda`/`TP-LINK_7E38`/`HiWiFi_07ax`…）；设备 1500 帧/30s。
+  - `beacon_rsn=0`：基线 38，新增 17 个，其中 `CMCC-29E1`/`DIRECT-y19w`/`ZTE-D93A` 为 `Open`。
+  - → RSN IE 生效且开关有效；测后已恢复 `beacon_rsn=1`。
+- 产物：`chimera-c5.bin` 1,608,688 B sha256 `064655a7e063bf6daf8ea799bdd287b004a257f0e2a537d122a9ba146fd6aebf`；`merged` 1,674,224 B sha256 `f1c7df15d887bef26b50690fc716a1a1017b76fcc3db74076f36bb48a843326f`。**已刷 COM5，beacon_rsn=1，boot_scan=1，空闲。**
+- 后续可选：Beacon 支持 5G 信道（`beacon_run` 目前只校验 1-13，`radio_core_channel_valid` 5G 已支持 32-177）；Beacon 加 HT/VHT Capabilities IE 让伪 AP 显示 Wi-Fi 4/5 速率能力。

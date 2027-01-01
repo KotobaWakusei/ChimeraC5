@@ -596,6 +596,26 @@ idf.py build
 
 **注意**：PC 端扫描只能看到强信号伪 AP；本次新增 15 个说明设备距离与信号强度足以被邻机识别。未对第三方网络做任何主动测试（Beacon 是广播帧，目标为其自身空口，非干扰任何特定 AP）。
 
+### 4.4.14 v0.16.2 Beacon 伪装 WPA2（RSN IE）+ 对照验证（`0.16.2-rsn`，当前已刷）
+
+**改动**：`wifi.beacon` 发出的 Beacon 帧默认带 **RSN IE**（id 0x30，len 20：version 1 + group CCMP + pairwise CCMP + AKM PSK + caps 0），并把 capability 的 **Privacy 位置 1**。真实环境里开放 AP 占比很低，纯开放伪 AP 一眼可疑、现代手机会告警；现在伪 AP 在扫描列表里显示为 **WPA2-Personal**，与周围真实路由器混在一起。
+
+- 新设置 `beacon_rsn`（0/1，**默认 1**，NVS 键 `b_rsn`）：1 = 伪装 WPA2（带 RSN IE + Privacy），0 = 开放网络。CLI `get/set beacon_rsn`、`/api/settings` 字段、WebUI「主动测试参数」复选框均已接线（zh/en/ja）。
+- 帧长仍远小于 `BEACON_MAX_FRAME=160`（原 ~87B + 22B RSN）。
+
+**端到端对照验证（PC 侧 `WlanScan` 强制扫描 + `netsh wlan show networks mode=bssid` 读 Authentication 字段）**
+
+| 设置 | 基线可见 SSID | beacon 期间新增 | 新增项 Authentication |
+|---|---:|---:|---|
+| `beacon_rsn=1`（默认） | 39 | **25** | 全部 **WPA2-Personal**（如 `ChinaNet-TWda`、`TP-LINK_7E38`、`HiWiFi_07ax`、`ChinaNet-ECD1`） |
+| `beacon_rsn=0`（对照） | 38 | **17** | 伪 AP 中 `CMCC-29E1`、`DIRECT-y19w`、`ZTE-D93A` 显示 **Open** |
+
+- 设备侧统计：30s → `EVT:beacon.stat:{"sent":1500,"failed":0}`（50 帧/秒）；25s → 1250/0。
+- **结论**：RSN IE 被 Windows WLAN 服务正确解析，伪 AP 以 WPA2 身份出现；关闭开关后同一批 SSID 变回 Open，开关有效。这是继 v0.16.1 之后第二次拿到“其他设备视角”的证据（这次还带加密属性）。
+- 测试后已把 `beacon_rsn` 恢复为 1。
+
+**CI/产物**：commit `a713ab9`，firmware-builds run `53101807132` success，artifact `18387330193`；`chimera-c5.bin` 1,608,688 B（sha256 `064655a7e063bf6daf8ea799bdd287b004a257f0e2a537d122a9ba146fd6aebf`）；`merged-chimera-c5.bin` 1,674,224 B（sha256 `f1c7df15d887bef26b50690fc716a1a1017b76fcc3db74076f36bb48a843326f`）。已刷入 COM5 并实测。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。
