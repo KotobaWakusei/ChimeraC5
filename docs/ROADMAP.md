@@ -103,3 +103,4 @@
 - [x] v0.16.2-rsn：Beacon 伪 AP 默认伪装 WPA2（RSN IE + Privacy 位），`beacon_rsn` 可切开放；PC 对照实验确认 `WPA2-Personal` / `Open` 随开关变化；已刷 COM5
 - [x] v0.16.3/16.4/16.5-beacon5g：Beacon 支持 5GHz（ch36/44 可用，ch149/157 报 ESP_ERR_INVALID_ARG）；切换失败改为 `EVT:beacon.error` + state=error；修复 err 恒 ESP_OK；5G 预设 SSID 端到端验证（PC 扫到 Test-AP/CCTV_CAM/IoT_Device 均 WPA2）；已刷 COM5
 - [x] v0.16.6-beaconfb：Beacon 目标信道被拒时自动回退（2.4G 1/6/11/3/9、5G 36/40/44/48）并打印 `EVT:beacon.fallback`；ch149/157 实机回退到 36 正常工作，PC 侧可见预设伪 AP；已刷 COM5
+- [x] v0.16.7-beaconht：Beacon 追加 HT Capabilities/Operation IE（802.11n），缓冲 220、memset 对齐；2.4G/5G/回退信道均正常，PC 可见预设伪 AP；已刷 COM5

@@ -673,6 +673,23 @@ idf.py build
 
 **CI/产物**：commit `17559dd`，run `53114923205` success，artifact `18391808385`；`chimera-c5.bin` 1,609,184 B（sha256 `d970b2ed450ea8327e99d19e40a5a8931f54653727a722ba5c4054851e125b74`）；`merged-chimera-c5.bin` 1,674,720 B（sha256 `e5fd5b19b90ba8be0020e15f1a06ce3a658fef9798a94f2764af323ac54345e9`）。已刷入 COM5 并实测。
 
+### 4.4.17 v0.16.7 Beacon 增加 HT 能力（802.11n）（`0.16.7-beaconht`，当前已刷）
+
+**改动**：Beacon 帧在 RSN IE 之后追加 **HT Capabilities（IE 45，26B）** 与 **HT Operation（IE 61，22B）**：
+
+- HT Capabilities：`HT Cap Info 0x096C`（20/40MHz、SGI20/40、A-MPDU）、A-MPDU params `0x1B`、Supported MCS Set `MCS0-7`（1 空间流）、HT ext/TXBF/ASEL 置零。
+- HT Operation：primary channel 跟随实际发射信道（含频道回退后的信道），其余置零。
+- 原因：现代路由器几乎都带 HT IE；只宣告 legacy rates（1/2/5.5/11/6/9/…）的 AP 在扫描端显得老旧，容易被判断为异常。
+- 帧长：32 字节 SSID + RSN 时最长 **163B**，缓冲 `BEACON_MAX_FRAME` 由 160 提到 **220**；顺手把 `build_beacon()` 的 `memset` 从固定 116B 改为按缓冲大小清零（旧写法虽不影响结果，但不严谨）。
+
+**实机验证（v0.16.7，COM5）**
+
+- 2.4G ch6：`sent=100`（2s），failed=0；5G ch36：`sent=100`，failed=0；5G ch149（触发回退）：`sent=100`，failed=0（回退到 36 后正常）。
+- 加了 HT IE 后伪 AP 仍能被 PC 看到：`run wifi.beacon 6 20 20 1`（预设模式）→ 基线 31 个 SSID → beacon 期间 36/38 个，新增 10–11 个，出现 `Get Free WiFi`、`NETGEAR`、`Linksys` 预设伪 AP；设备 `sent=1000`（20s，50/s）。
+- 局限：Windows `netsh wlan show networks` 不显示 802.11n 标识，无法直接从扫描结果确认 HT IE 被解析；本机也没有抓包工具，因此“HT IE 生效”仅有帧构造与发送成功的证据，未做比特级 dump 校验。
+
+**CI/产物**：commit `b801a2b`（含 `a1c3e4c`），run `53125120912` success，artifact `18395986652`；`chimera-c5.bin` 1,609,360 B（sha256 `39a1f3d891cf5dd1ee289dd84a0be6f8e96a4257f1d381159b176c8bca18c096`）；`merged-chimera-c5.bin` 1,674,896 B（sha256 `05efb331621f985c674c080011e79e401c92e7ac526c339805e65c88941c8a49`）。已刷入 COM5 并实测。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。

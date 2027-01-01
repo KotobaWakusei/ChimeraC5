@@ -471,3 +471,12 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 实机：ch149 → fallback 36（150 帧/3s）；ch157 → fallback 36；ch36 无 fallback；2.4G ch14 本板接受（100 帧/2s）。
 - 回退后 PC 可见性：`run wifi.beacon 149 20 20 1` → PC 新增 17 个 SSID，含预设 `Get Free WiFi`/`Test-AP`/`IoT_Device`；设备 sent=1000/20s。
 - 产物：`chimera-c5.bin` 1,609,184 B sha256 `d970b2ed450ea8327e99d19e40a5a8931f54653727a722ba5c4054851e125b74`；`merged` 1,674,720 B sha256 `e5fd5b19b90ba8be0020e15f1a06ce3a658fef9798a94f2764af323ac54345e9`。**已刷 COM5。**
+
+## v0.16.7-beaconht：Beacon 增加 HT Capacilities/Operation（802.11n）（2027-01-01）
+
+- commit `a1c3e4c` + `b801a2b`（CI run `53125120912` success，artifact `18395986652`）。
+- `build_beacon()` 在 RSN 之后追加 IE 45（HT Capabilities，26B，HT cap info 0x096C / A-MPDU 0x1B / MCS0-7）与 IE 61（HT Operation，22B，primary channel 用实际发射信道）。`BEACON_MAX_FRAME` 160→220；`memset` 改为按缓冲清零。
+- 实机：2.4G ch6 / 5G ch36 / 5G ch149(回退) 均 `sent=100`（2s）、failed=0；预设模式 20s `sent=1000`，PC 扫描新增 10–11 个 SSID 含 `Get Free WiFi`/`NETGEAR`/`Linksys`。
+- 局限：netsh 不显示 802.11n，无抓包工具，HT IE 仅验证“帧能发、AP 可见”，未做比特级解析确认。
+- 产物：`chimera-c5.bin` 1,609,360 B sha256 `39a1f3d891cf5dd1ee289dd84a0be6f8e96a4257f1d381159b176c8bca18c096`；`merged` 1,674,896 B sha256 `05efb331621f985c674c080011e79e401c92e7ac526c339805e65c88941c8a49`。**已刷 COM5。**
+- 期间遇到 GitHub 间歇性不可达（多次 push 失败后重试成功），CI 与 artifact 下载也各重试过一次。
