@@ -94,14 +94,63 @@ typedef struct {
 
 static beacon_slot_t s_pool[BEACON_POOL_SIZE];
 
-static void slot_seed_random(beacon_slot_t *slot)
+/*
+ * v0.16.1：厂商风格随机 SSID。
+ * 纯随机字母串（老实现）在扫描列表里一眼就是伪 AP；这里按真实路由器/热点的命名
+ * 习惯生成（ChinaNet-xxxx、CMCC-xxxx、TP-LINK_xxxx、HUAWEI-xxxx、Xiaomi_xxxx 等），
+ * 让伪造的 24 个伪 AP 看起来像一片真实邻居网络。仍带随机后缀，不会与真实 AP 重名。
+ */
+static void make_vendor_ssid(char *out, uint8_t *out_len)
 {
+    static const char cs36[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+    static const char cs_hex[] = "0123456789ABCDEF";
+    struct {
+        const char *prefix;
+        uint8_t     suffix_len;
+        bool        upper_hex;
+    } const tmpl[] = {
+        { "ChinaNet-",   4, true  }, { "ChinaNet-",  4, false },
+        { "CMCC-",       4, true  }, { "CMCC-",      4, false },
+        { "TP-LINK_",    6, true  }, { "TP-LINK_",   4, true  },
+        { "HUAWEI-",     4, false }, { "HUAWEI-",    4, true  },
+        { "Xiaomi_",     4, false }, { "Xiaomi_",    4, true  },
+        { "Redmi_",      4, true  }, { "HONOR_",     4, true  },
+        { "ZTE-",        4, true  }, { "MERCURY_",   4, true  },
+        { "Ruijie-",     4, false }, { "Tenda_",     4, true  },
+        { "FAST_",       4, true  }, { "DIRECT-",    4, false },
+        { "H3C-",        4, false }, { "asus-",      4, true  },
+        { "AndroidAP_",  4, false }, { "iPhone",     3, true  },
+        { "HiWiFi_",     4, false }, { "Switch_",    4, true  },
+    };
+    const int n_tmpl = (int)(sizeof(tmpl) / sizeof(tmpl[0]));
+    /* 80% 走厂商模板，20% 保留纯随机串（避免模式过于整齐反而可疑） */
+    if ((esp_random() % 10u) < 8u) {
+        int t = (int)(esp_random() % (uint32_t)n_tmpl);
+        size_t plen = strlen(tmpl[t].prefix);
+        if (plen > 24) {
+            plen = 24;
+        }
+        memcpy(out, tmpl[t].prefix, plen);
+        const char *alpha = tmpl[t].upper_hex ? cs_hex : cs36;
+        size_t alen = strlen(alpha);
+        uint8_t slen = tmpl[t].suffix_len;
+        for (uint8_t i = 0; i < slen; i++) {
+            out[plen + i] = alpha[esp_random() % alen];
+        }
+        *out_len = (uint8_t)(plen + slen);
+        return;
+    }
     static const char cs[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
     int n = 4 + (int)(esp_random() % 17u); /* 4..20 */
     for (int i = 0; i < n; i++) {
-        slot->ssid[i] = cs[esp_random() % (sizeof(cs) - 1)];
+        out[i] = cs[esp_random() % (sizeof(cs) - 1)];
     }
-    slot->ssid_len = (uint8_t)n;
+    *out_len = (uint8_t)n;
+}
+
+static void slot_seed_random(beacon_slot_t *slot)
+{
+    make_vendor_ssid(slot->ssid, &slot->ssid_len);
     esp_fill_random(slot->bssid, 6);
     slot->bssid[0] = (uint8_t)((slot->bssid[0] & 0xfe) | 0x02); /* 本地管理、单播 */
     slot->seq = 0;
