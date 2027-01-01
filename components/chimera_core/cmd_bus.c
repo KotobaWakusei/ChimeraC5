@@ -50,7 +50,7 @@ static int cmd_help(int argc, char **argv)
     printf("  keys: ap_ssid ap_pass ap_auth ap_channel ap_max_conn ap_hidden\n");
     printf("        scan_active scan_show_hidden scan_min_ms scan_max_ms\n");
     printf("        ble_scan_sec ui_lang ui_refresh_ms\n");
-    printf("        deauth_burst deauth_interval_ms deauth_reason\n");
+        printf("        deauth_burst deauth_interval_ms deauth_reason deauth_rot\n");
         printf("        beacon_interval_ms ble_spam_ms led_bright boot_scan thr_c stp_c\n");
     return 0;
 }
@@ -225,6 +225,7 @@ static int cmd_get(int argc, char **argv)
     if (key == NULL || strcmp(key, "deauth_burst") == 0) printf("deauth_burst=%u\n", (unsigned)c.deauth_burst);
     if (key == NULL || strcmp(key, "deauth_interval_ms") == 0) printf("deauth_interval_ms=%u\n", (unsigned)c.deauth_interval_ms);
     if (key == NULL || strcmp(key, "deauth_reason") == 0) printf("deauth_reason=%u\n", (unsigned)c.deauth_reason);
+    if (key == NULL || strcmp(key, "deauth_rot") == 0) printf("deauth_rot=%u\n", (unsigned)c.deauth_rot);
     if (key == NULL || strcmp(key, "beacon_interval_ms") == 0) printf("beacon_interval_ms=%u\n", (unsigned)c.beacon_interval_ms);
     if (key == NULL || strcmp(key, "ble_spam_ms") == 0) printf("ble_spam_ms=%u\n", (unsigned)c.ble_spam_ms);
     if (key == NULL || strcmp(key, "led_bright") == 0) printf("led_bright=%u\n", (unsigned)c.led_bright);
@@ -238,7 +239,7 @@ static int cmd_get(int argc, char **argv)
         strcmp(key, "scan_min_ms") != 0 && strcmp(key, "scan_max_ms") != 0 &&
         strcmp(key, "ble_scan_sec") != 0 && strcmp(key, "ui_lang") != 0 && strcmp(key, "ui_refresh_ms") != 0 &&
         strcmp(key, "deauth_burst") != 0 && strcmp(key, "deauth_interval_ms") != 0 &&
-        strcmp(key, "deauth_reason") != 0 && strcmp(key, "beacon_interval_ms") != 0 &&
+        strcmp(key, "deauth_reason") != 0 && strcmp(key, "deauth_rot") != 0 && strcmp(key, "beacon_interval_ms") != 0 &&
         strcmp(key, "ble_spam_ms") != 0 && strcmp(key, "led_bright") != 0 && strcmp(key, "boot_scan") != 0 &&
         strcmp(key, "thr_c") != 0 && strcmp(key, "stp_c") != 0) {
         printf("refused: unknown key %s\n", key);
@@ -325,6 +326,9 @@ static int cmd_set(int argc, char **argv)
     } else if (strcmp(key, "deauth_reason") == 0) {
         if (!s_parse_long(val, 1, 127, &n)) { printf("refused: invalid deauth_reason (1-127)\n"); return -1; }
         c.deauth_reason = (uint8_t)n;
+    } else if (strcmp(key, "deauth_rot") == 0) {
+        if (!s_parse_long(val, 0, 1, &n)) { printf("refused: invalid deauth_rot (0|1)\n"); return -1; }
+        c.deauth_rot = (uint8_t)n;
     } else if (strcmp(key, "beacon_interval_ms") == 0) {
         if (!s_parse_long(val, 10, 1000, &n)) { printf("refused: invalid beacon_interval_ms (10-1000)\n"); return -1; }
         c.beacon_interval_ms = (uint16_t)n;

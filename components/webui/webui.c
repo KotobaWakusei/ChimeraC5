@@ -442,7 +442,7 @@ static esp_err_t settings_get(httpd_req_t *req)
                      "\"scan_active\":%u,\"scan_show_hidden\":%u,"
                      "\"scan_min_ms\":%u,\"scan_max_ms\":%u,"
                      "\"ble_scan_sec\":%u,\"ui_lang\":\"%s\",\"ui_refresh_ms\":%u,"
-                     "\"deauth_burst\":%u,\"deauth_interval_ms\":%u,\"deauth_reason\":%u,"
+                     "\"deauth_burst\":%u,\"deauth_interval_ms\":%u,\"deauth_reason\":%u,\"deauth_rot\":%u,"
                      "\"beacon_interval_ms\":%u,\"ble_spam_ms\":%u,\"led_bright\":%u,\"boot_scan\":%u,"
                      "\"thr_c\":%u,\"stp_c\":%u,"
                      "\"active_ap_ssid\":\"%s\",\"active_ap_auth\":\"%s\"}",
@@ -452,7 +452,7 @@ static esp_err_t settings_get(httpd_req_t *req)
                      (unsigned)cfg.scan_min_ms, (unsigned)cfg.scan_max_ms,
                      (unsigned)cfg.ble_scan_sec, cfg.ui_lang, (unsigned)cfg.ui_refresh_ms,
                      (unsigned)cfg.deauth_burst, (unsigned)cfg.deauth_interval_ms,
-                     (unsigned)cfg.deauth_reason, (unsigned)cfg.beacon_interval_ms,
+                     (unsigned)cfg.deauth_reason, (unsigned)cfg.deauth_rot, (unsigned)cfg.beacon_interval_ms,
                      (unsigned)cfg.ble_spam_ms, (unsigned)cfg.led_bright, (unsigned)cfg.boot_scan,
                      (unsigned)cfg.thermal_throttle, (unsigned)cfg.thermal_stop,
                      active_esc, s_ap_auth_name);
@@ -556,6 +556,7 @@ static esp_err_t settings_post(httpd_req_t *req)
     if (bad == NULL) bad = apply_num(body, "deauth_burst", 1, 32, F_U8, &cfg.deauth_burst);
     if (bad == NULL) bad = apply_num(body, "deauth_interval_ms", 10, 2000, F_U16, &cfg.deauth_interval_ms);
     if (bad == NULL) bad = apply_num(body, "deauth_reason", 1, 127, F_U8, &cfg.deauth_reason);
+    if (bad == NULL) bad = apply_num(body, "deauth_rot", 0, 1, F_BOOL, &cfg.deauth_rot);
     if (bad == NULL) bad = apply_num(body, "beacon_interval_ms", 10, 1000, F_U16, &cfg.beacon_interval_ms);
     if (bad == NULL) bad = apply_num(body, "ble_spam_ms", 10, 1000, F_U16, &cfg.ble_spam_ms);
     if (bad == NULL) bad = apply_num(body, "led_bright", 0, 100, F_U8, &cfg.led_bright);

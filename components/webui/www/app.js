@@ -35,6 +35,7 @@
       'set.group.atk': '主动测试参数（仅授权网络，保存后下次启动工具生效）', 'set.group.ui': '界面与语言',
       'set.deauth_burst': 'Deauth 每轮帧数（1–32）', 'set.deauth_interval': 'Deauth 每轮间隔（ms，10–2000）',
       'set.deauth_reason': 'Deauth reason code（1–127，默认 7）', 'set.beacon_interval': 'Beacon 泛洪默认间隔（ms，10–1000）',
+      'set.deauth_rot': 'Deauth 每帧轮换 reason（1/3/6/7/8，默认关；部分客户端只对特定 reason 响应）',
       'set.ble_spam_ms': 'BLE 刷屏广播间隔（ms，10–1000）', 'set.led_bright': '板载 LED 亮度（0–100%，保存后立即生效）', 'set.group.led': '板载 LED 状态灯',
       'set.group.boot': '开机与按键', 'set.boot_scan': '开机自动扫描 Wi-Fi + 蓝牙（重启后生效）',
       'set.group.thermal': '热保护（重启后生效）', 'set.thermal_thr': '热降速阈值（°C，20–100，默认 80）',
@@ -118,6 +119,7 @@
       'set.group.atk': 'Active test parameters (authorized networks only; applied on next tool start)', 'set.group.ui': 'Interface & language',
       'set.deauth_burst': 'Deauth frames per round (1–32)', 'set.deauth_interval': 'Deauth round interval (ms, 10–2000)',
       'set.deauth_reason': 'Deauth reason code (1–127, default 7)', 'set.beacon_interval': 'Beacon flood default interval (ms, 10–1000)',
+      'set.deauth_rot': 'Rotate Deauth reason per frame (1/3/6/7/8, default off; some clients only react to specific reasons)',
       'set.ble_spam_ms': 'BLE spam advertising interval (ms, 10–1000)', 'set.led_bright': 'Onboard LED brightness (0–100%, applies immediately)', 'set.group.led': 'Onboard LED',
       'set.group.boot': 'Boot & button', 'set.boot_scan': 'Scan Wi-Fi + BLE automatically at boot (applies after reboot)',
       'set.group.thermal': 'Thermal protection (applies after reboot)', 'set.thermal_thr': 'Throttle threshold (°C, 20–100, default 80)',
@@ -201,6 +203,7 @@
       'set.group.atk': 'アクティブテスト設定（許可ネットワーク専用・次回のツール起動時に反映）', 'set.group.ui': 'UI と言語',
       'set.deauth_burst': 'Deauth 1 ラウンドのフレーム数（1–32）', 'set.deauth_interval': 'Deauth ラウンド間隔（ms、10–2000）',
       'set.deauth_reason': 'Deauth reason code（1–127、既定 7）', 'set.beacon_interval': 'Beacon フラッド既定間隔（ms、10–1000）',
+      'set.deauth_rot': 'Deauth の reason を毎フレームローテーション（1/3/6/7/8、既定オフ。一部のクライアントは特定 reason にのみ反応）',
       'set.ble_spam_ms': 'BLE スパム広告間隔（ms、10–1000）', 'set.led_bright': 'オンボード LED 輝度（0–100%、保存後すぐ反映）', 'set.group.led': 'オンボード LED',
       'set.group.boot': '起動とボタン', 'set.boot_scan': '起動時に Wi-Fi + BLE を自動スキャン（再起動後に反映）',
       'set.group.thermal': '熱保護（再起動後に反映）', 'set.thermal_thr': 'スロットル閾値（°C、20–100、既定 80）',
@@ -913,6 +916,7 @@
     form.deauth_burst.value = s.deauth_burst || 4;
     form.deauth_interval_ms.value = s.deauth_interval_ms || 20;
     form.deauth_reason.value = s.deauth_reason || 7;
+    if (form.deauth_rot) form.deauth_rot.checked = !!(s.deauth_rot === true || s.deauth_rot === 1 || s.deauth_rot === '1');
     form.beacon_interval_ms.value = s.beacon_interval_ms || 50;
     form.ble_spam_ms.value = s.ble_spam_ms || 100;
     form.led_bright.value = (s.led_bright === 0 || s.led_bright) ? s.led_bright : 35;
@@ -956,6 +960,7 @@
     p.set('deauth_burst', form.deauth_burst.value);
     p.set('deauth_interval_ms', form.deauth_interval_ms.value);
     p.set('deauth_reason', form.deauth_reason.value);
+    if (form.deauth_rot) p.set('deauth_rot', form.deauth_rot.checked ? '1' : '0');
     p.set('beacon_interval_ms', form.beacon_interval_ms.value);
     p.set('ble_spam_ms', form.ble_spam_ms.value);
     p.set('led_bright', form.led_bright.value);

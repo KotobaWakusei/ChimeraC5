@@ -36,6 +36,7 @@ typedef struct {
     uint8_t  deauth_burst;        /* 每轮 Deauth 帧数，1-32，默认 4 */
     uint16_t deauth_interval_ms;  /* 每轮间隔，10-2000 ms，默认 20 */
     uint8_t  deauth_reason;       /* Deauth reason code，1-127，默认 7 */
+    uint8_t  deauth_rot;          /* 1=每帧轮换 reason(1/3/6/7/8)，0=固定用 deauth_reason，默认 0 */
     uint16_t beacon_interval_ms;  /* Beacon 泛洪默认间隔，10-1000 ms，默认 50 */
     uint16_t ble_spam_ms;         /* BLE 刷屏/广播间隔，10-1000 ms，默认 100 */
     uint8_t  led_bright;          /* 板载 LED 亮度，0-100%，默认 35（保存后立即生效） */

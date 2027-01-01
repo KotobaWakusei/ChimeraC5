@@ -23,6 +23,7 @@
 #define KEY_DEAUTH_BURST  "d_burst"
 #define KEY_DEAUTH_INT    "d_int"
 #define KEY_DEAUTH_REASON "d_reason"
+#define KEY_DEAUTH_ROT    "d_rot"
 #define KEY_BEACON_INT    "b_int"
 #define KEY_BLE_SPAM_MS   "s_ms"
 #define KEY_LED_BRIGHT    "led_bright"
@@ -58,6 +59,7 @@ void chimera_settings_defaults(chimera_settings_t *s)
     s->deauth_burst = 4;
     s->deauth_interval_ms = 20;
     s->deauth_reason = 7;
+    s->deauth_rot = 0;
     s->beacon_interval_ms = 50;
     s->ble_spam_ms = 100;
     s->led_bright = 35;
@@ -129,6 +131,9 @@ static void sanitize(chimera_settings_t *s)
     if (s->deauth_reason < 1 || s->deauth_reason > 127) {
         s->deauth_reason = 7;
     }
+    if (s->deauth_rot > 1) {
+        s->deauth_rot = 0;
+    }
     if (s->beacon_interval_ms < 10 || s->beacon_interval_ms > 1000) {
         s->beacon_interval_ms = 50;
     }
@@ -186,6 +191,7 @@ esp_err_t chimera_settings_load(chimera_settings_t *s)
     (void)nvs_get_u8(h, KEY_DEAUTH_BURST, &s->deauth_burst);
     (void)nvs_get_u16(h, KEY_DEAUTH_INT, &s->deauth_interval_ms);
     (void)nvs_get_u8(h, KEY_DEAUTH_REASON, &s->deauth_reason);
+    (void)nvs_get_u8(h, KEY_DEAUTH_ROT, &s->deauth_rot);
     (void)nvs_get_u16(h, KEY_BEACON_INT, &s->beacon_interval_ms);
     (void)nvs_get_u16(h, KEY_BLE_SPAM_MS, &s->ble_spam_ms);
     (void)nvs_get_u8(h, KEY_LED_BRIGHT, &s->led_bright);
@@ -227,6 +233,7 @@ esp_err_t chimera_settings_save(const chimera_settings_t *s)
     if (err == ESP_OK) err = nvs_set_u8(h, KEY_DEAUTH_BURST, s->deauth_burst);
     if (err == ESP_OK) err = nvs_set_u16(h, KEY_DEAUTH_INT, s->deauth_interval_ms);
     if (err == ESP_OK) err = nvs_set_u8(h, KEY_DEAUTH_REASON, s->deauth_reason);
+    if (err == ESP_OK) err = nvs_set_u8(h, KEY_DEAUTH_ROT, s->deauth_rot);
     if (err == ESP_OK) err = nvs_set_u16(h, KEY_BEACON_INT, s->beacon_interval_ms);
     if (err == ESP_OK) err = nvs_set_u16(h, KEY_BLE_SPAM_MS, s->ble_spam_ms);
     if (err == ESP_OK) err = nvs_set_u8(h, KEY_LED_BRIGHT, s->led_bright);
