@@ -577,6 +577,25 @@ idf.py build
 - CI/产物：commit `97c67ce`，firmware-builds run `53093762804` success，artifact `18383112245`；`chimera-c5.bin` 1,606,752 B（sha256 `c9963ed34be15b0c7884d5213fef3d2d108072cd368461dd31a2b303afc4b5a8`）；`merged-chimera-c5.bin` 1,672,288 B（sha256 `60b9b4e051a58afea5d2627e94ff942ff4ddecd65a5dc3c69aa0ffc62966306d`）。已刷入 COM5 并实测。
 - 未做：reason 轮换对真实客户端断开效果的对比（需要第二台授权 AP + 客户端）；`deauth_rot` 在 WebUI 设备端（实际固件页面）的目检仍受“不连设备热点”限制。
 
+### 4.4.13 v0.16.1 厂商风格随机 SSID + Beacon 端到端验证（`0.16.1-vendorssid`，当前已刷）
+
+**改动**：`wifi.beacon` 的随机模式（mode 0）不再生成纯随机字母串，而是按真实路由器命名习惯生成 SSID：内置 24 个厂商模板（`ChinaNet-`、`CMCC-`、`TP-LINK_`、`HUAWEI-`、`Xiaomi_`、`Redmi_`、`HONOR_`、`ZTE-`、`MERCURY_`、`Ruijie-`、`Tenda_`、`FAST_`、`DIRECT-`、`H3C-`、`asus-`、`AndroidAP_`、`iPhone`、`HiWiFi_`、`Switch_` 等），80% 概率套模板 + 4 位随机后缀（大小写十六进制或 base36），20% 概率保留纯随机串，避免整片列表过于整齐反而可疑。预设模式（mode 1）不变。
+
+**端到端验证（PC 侧被动扫描空口，未连接设备热点）**：
+- 方法：设备运行 `run wifi.beacon 6 40 20 0 --authorized`（ch6，20ms 间隔，厂商风格随机 SSID），PC 用 `wlanapi.dll!WlanScan` 强制触发 WLAN 扫描后读 `netsh wlan show networks mode=bssid`（Windows 连接状态下 `netsh` 只返回缓存，不强制扫描会看不到新 AP）。
+- 结果：基线可见 **43** 个真实 AP；beacon 开启后可见 **46** 个，其中新增 15 个，明确包含本次伪造的样式：
+  - `DIRECT-5n8b`（DIRECT- 模板 + 4 位 base36）
+  - `CMCC-y9Q7`（CMCC- 模板）
+  - 以及 `bRLX-zpukrVRkh`、`q0YR8bOrrommzsZ` 等纯随机分支样本
+- 设备侧统计：`EVT:beacon.stat:{"sent":2000,"failed":0}`（40s，50 帧/秒，与 20ms 间隔一致）。
+- **结论**：这是 Beacon 泛洪首次拿到“其他设备确实看到伪 AP”的端到端证据；此前只有发送计数。厂商风格 SSID 生成逻辑也一并在真实扫描结果中确认生效。
+
+**回归**：mode 0 与 mode 1 各 2s 均 `sent=100, failed=0`；Deauth 1s 正常；`TEMP` 33.1°C；`deauth_rot=0`。
+
+**CI/产物**：commit `721d995`，firmware-builds run `53094508612` success，artifact `18383931544`；`chimera-c5.bin` 1,607,440 B（sha256 `47566c093bf8e18a2f4483d629db931af5c776c6350fc00247932e04772e89a2`）；`merged-chimera-c5.bin` 1,672,976 B（sha256 `c2196ad21e10c84c61389392fab9395094810a9a5500d0e4004dfcdd14ac38d3`）。已刷入 COM5 并实测。
+
+**注意**：PC 端扫描只能看到强信号伪 AP；本次新增 15 个说明设备距离与信号强度足以被邻机识别。未对第三方网络做任何主动测试（Beacon 是广播帧，目标为其自身空口，非干扰任何特定 AP）。
+
 ## 4.5 桌面串口控制软件（Windows / Linux / macOS，v0.4.0 新增）
 
 > 设备插上电脑**不会**出现“只读 U 盘”：ESP32-C5 片上只有 USB Serial/JTAG 控制器（无 USB OTG，ESP-IDF `soc_caps.h` 里没有 `SOC_USB_OTG_SUPPORTED`，也没有 TinyUSB Device 栈），硬件上无法枚举为 USB 大容量存储（MSC）。替代方案：**USB 串口本身就是控制通道**，控制软件由设备 WebUI 的 `/download` 提供下载，也可直接从仓库 `tools/desktop/` 获取。

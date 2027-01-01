@@ -428,3 +428,15 @@ idf.py -p <PORT> flash monitor        # Linux: /dev/ttyACM0；Windows: COMx
 - 静态审计：表单 23 字段 = buildFormBody = settings_post（三方完全一致）；124 个 data-i18n 三语齐全；esprima / tree-sitter / HTML id 审计全过。
 - 产物：`chimera-c5.bin` 1,606,752 B sha256 `c9963ed34be15b0c7884d5213fef3d2d108072cd368461dd31a2b303afc4b5a8`；`merged` 1,672,288 B sha256 `60b9b4e051a58afea5d2627e94ff942ff4ddecd65a5dc3c69aa0ffc62966306d`。**已刷 COM5，boot_scan=1，deauth_rot=0，空闲**。
 - 待办：reason 轮换对战真实客户端的掉线效果（需第二台授权 AP + 客户端）；设备端 WebUI 目检（受“不连设备热点”限制）。
+
+## v0.16.1-vendorssid：厂商风格随机 SSID + Beacon 端到端验证（2027-01-01）
+
+- commit `721d995`（CI run `53094508612` success，artifact `18383931544`）。
+- `mod_beacon.c` 新增 `make_vendor_ssid()`：24 个厂商模板 + 4 位随机后缀（80%），20% 保留纯随机串；`slot_seed_random()` 改调它。预设模式不变。
+- **端到端验证（首次拿到“别人能看到伪 AP”的证据）**：
+  - 关键技巧：Windows 连接状态下 `netsh wlan show networks` 只给缓存；用 `wlanapi.dll` 的 `WlanScan()` 强制扫描后再读 netsh（脚本 `C:\ProgramData\ChimeraC5\wlanscan.ps1`，PowerShell Add-Type + P/Invoke，返回 ret=0）。
+  - 设备 `run wifi.beacon 6 40 20 0 --authorized`；PC 基线 43 个真实 AP → beacon 期间 46 个可见、新增 15 个，明确出现 `DIRECT-5n8b`、`CMCC-y9Q7`（模板生成）与 `bRLX-zpukrVRkh` 等随机串。
+  - 设备侧 `EVT:beacon.stat:{"sent":2000,"failed":0}`（40s → 50/s）。
+- 回归：mode 0/1 各 2s 均 100/0；Deauth 1s 正常；TEMP 33.1°C；deauth_rot=0。
+- 产物：`chimera-c5.bin` 1,607,440 B sha256 `47566c093bf8e18a2f4483d629db931af5c776c6350fc00247932e04772e89a2`；`merged` 1,672,976 B sha256 `c2196ad21e10c84c61389392fab9395094810a9a5500d0e4004dfcdd14ac38d3`。**已刷 COM5，boot_scan=1，空闲。**
+- 后续可选：把 beacon 的 RSN IE 补上（让伪 AP 在扫描列表里显示为 WPA2 加密，更像真实 AP）；beacon 支持 5G 信道（目前只校验 1-13）。

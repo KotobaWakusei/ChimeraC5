@@ -99,3 +99,4 @@
 - [x] WebUI headless Edge + 本地 mock API 真实浏览器校验（2027-01-01，不连设备热点）：初始字段/温度色（85°C→rgb(255,179,71)）、stp_c 校验消息→改正清空→POST 成功、authflood 冷却显示均通过；JS 异常 0
 - [x] v0.15.2 刷入验证：COM5 恢复后刷入并确认信道截断修复（292 → invalid channel）、温度/设置正常、Deauth 200/0
 - [x] v0.16.0-deauthrot：新增可选 `deauth_rot`（每帧轮换 reason 1/3/6/7/8，默认关）；NVS/CLI/API/WebUI 全接线；实机验证帧速不变（2s 400/0）、非法值拒绝；已刷 COM5。详见 `docs/USAGE.md` 4.4.12
+- [x] v0.16.1-vendorssid：Beacon 随机模式改为厂商风格 SSID（24 模板 + 80% 概率）；端到端验证 PC 强制扫描可见伪 AP（`DIRECT-5n8b`、`CMCC-y9Q7`，基线 43 → 46 个 SSID）；已刷 COM5
